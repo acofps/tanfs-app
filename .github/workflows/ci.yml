@@ -1,0 +1,32 @@
+name: ci
+
+# Every pull request: install from the lockfile and build, as the deploy build does (KANAF-ORD-0017 §4).
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: List what was built
+        run: |
+          cd dist
+          find . -type f | sort | while read -r f; do
+            printf '%s  %8s  %s\n' "$(sha256sum "$f" | cut -c1-16)" "$(wc -c < "$f")" "$f"
+          done | tee -a "$GITHUB_STEP_SUMMARY"
