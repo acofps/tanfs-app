@@ -1,0 +1,241 @@
+{
+  "kind": "SOURCE_SNAPSHOT_SANITIZED",
+  "statement": "Source Snapshot منقح مشتق من kanaf-app@f27a2761323959c9388d7a502475d081dde3cb15. ليس نسخة بايتية كاملة من الـcommit ولا يحمل تاريخ Git: أُزيلت 0 ملفات خطوط (مدرجة أدناه ببصماتها وطريقة استعادتها). بقية الملفات المتتبَّعة (44 من 44) مطابقة بايتياً لملفات الـcommit.",
+  "repo": "kanaf-app",
+  "commit": "f27a2761323959c9388d7a502475d081dde3cb15",
+  "generated_at": "2026-10-07T09:28:19.331Z",
+  "not_included": [
+    "تاريخ Git (يُحفظ في مستودع المالك الخاص بعد D-08)",
+    "node_modules (تُثبَّت بـnpm ci من package-lock.json)",
+    "ملفات .env وأي أسرار (لا تُتتبع في المستودع)",
+    "test-support/.local (إعداد القاعدة المعزولة المحلي، يُنشأ بـsetup-isolated-db)"
+  ],
+  "dependencies": "npm ci (يحتاج الوصول إلى سجل npm الرسمي)",
+  "secret_scan": {
+    "patterns": "/(sk_live_[A-Za-z0-9]{8}|pk_live_[A-Za-z0-9]{8}|-----BEGIN [A-Z ]*PRIVATE KEY|postgres(ql)?:\\/\\/[^ \"'`\\s]*:[^ \"'`@<\\s$]{6,}@[^ \"'`\\s]+|sk-ant-api[0-9A-Za-z_-]{10,}|AKIA[0-9A-Z]{16})/",
+    "hits": 0
+  },
+  "excluded": [],
+  "files": [
+    {
+      "path": ".gitignore",
+      "sha256": "8b293aeb929b534f7f1b584b27bb5a14c1fed7e22f93cf71233e5b3f5ee0b24c",
+      "bytes": 82
+    },
+    {
+      "path": "e2e/acc05-static-update.mjs",
+      "sha256": "f0f37f72eab33d722376a3d93d8eb87d29a4808c5538451144e5bf33d85a55df",
+      "bytes": 16127
+    },
+    {
+      "path": "e2e/e2e-account.mjs",
+      "sha256": "defdb834ad50ed1c3d9fea5991798a100e563bc2724e9786f129c93c337e4e7a",
+      "bytes": 7014
+    },
+    {
+      "path": "e2e/e2e-admin.mjs",
+      "sha256": "88f12c4c159272ede12f1a1230386dc0cce6173967428e724a55280798e483f4",
+      "bytes": 15660
+    },
+    {
+      "path": "e2e/e2e-b01-profile.mjs",
+      "sha256": "c85c098f3ecdcdda5f7d719c0e144f055c2550b945667c5ac826e84c996a7394",
+      "bytes": 7932
+    },
+    {
+      "path": "e2e/e2e-b02-notebook.mjs",
+      "sha256": "f91b4511e7f49a1b97dc90c1dc55b57fd867cd5737bc769fc4ccb7b6177bdb84",
+      "bytes": 9785
+    },
+    {
+      "path": "e2e/e2e-b03-journey.mjs",
+      "sha256": "eeb79b8b6c4766daf6fb360c16c2e21c4c822d0870001c91a45b5bcc6544c196",
+      "bytes": 6609
+    },
+    {
+      "path": "e2e/e2e-b04-sync.mjs",
+      "sha256": "1c80b02344f8464cae27adf773e46c86be9bd8fa0cf204536d68b3c53f09de70",
+      "bytes": 15435
+    },
+    {
+      "path": "e2e/e2e-b05-sub-reminder.mjs",
+      "sha256": "778d9d9498b11aa6e262383d96bf796da4789187763704a4795fdf772464563f",
+      "bytes": 4559
+    },
+    {
+      "path": "e2e/e2e-b06-cbt.mjs",
+      "sha256": "03bdd9b6a2f5f976efe5452a97a7b3d535dd3211353ca792ed022a5670be9723",
+      "bytes": 6778
+    },
+    {
+      "path": "e2e/e2e-b07-presentation.mjs",
+      "sha256": "a86d2a333952acb4e7d951148aa2c314d303f6cd1722d808905423e78a062b9d",
+      "bytes": 6670
+    },
+    {
+      "path": "e2e/e2e-b10-whatsapp-side.mjs",
+      "sha256": "baa37e5c99f51822027992b9e1ebf59031eb52975b5153e13210b1a8f26ba0e9",
+      "bytes": 3281
+    },
+    {
+      "path": "e2e/e2e-b11-crisis-source.mjs",
+      "sha256": "e26d35153516e511729cd5cc2d5ec477cacfd25e62f9b3242e7302a45af89b20",
+      "bytes": 3484
+    },
+    {
+      "path": "e2e/e2e-cons03-delete-paid.mjs",
+      "sha256": "c1f4a93c10e0802bf483a5cea42c3017ee3edcf4fab670014cce82ce852f7e57",
+      "bytes": 3387
+    },
+    {
+      "path": "e2e/e2e-n01-pin-crisis.mjs",
+      "sha256": "0daff47470d1609e1b2f18f484dac4632236d136048e153147c1ffb1c3e3d516",
+      "bytes": 8299
+    },
+    {
+      "path": "e2e/e2e-n02-holds.mjs",
+      "sha256": "1963e1e97c608c090e51c91842c21e0d52627f260bcfbafce00f0e3781a8b98e",
+      "bytes": 8054
+    },
+    {
+      "path": "e2e/e2e-r15-01.mjs",
+      "sha256": "a8179a3591ca119e226a4d6c7de7503d2aa595c1c1b9736a0363caa103b11cfb",
+      "bytes": 6076
+    },
+    {
+      "path": "e2e/e2e-reminder-default.mjs",
+      "sha256": "24bc33c101c8c4499ce861071f365db3dd0f6fb6ca5e6ce2f1fac2595c92b91d",
+      "bytes": 2945
+    },
+    {
+      "path": "e2e/e2e-screening-rses.mjs",
+      "sha256": "4a8858947a1cf76d5905d39e3dd68ba1687f76c5a1efd23e5ab7f65c1a1e33dd",
+      "bytes": 2855
+    },
+    {
+      "path": "e2e/lib.mjs",
+      "sha256": "e3f8526325477551533feb986378e7c407ab7f33c42a5a6b6006f546b53402cb",
+      "bytes": 6137
+    },
+    {
+      "path": "e2e/package-lock.json",
+      "sha256": "9bf4d66685fabac4807a0929688b6825a20269613ed9212747cc1affc933fd22",
+      "bytes": 1677
+    },
+    {
+      "path": "e2e/package.json",
+      "sha256": "45e5a8ffdc0e8a7061cbafdbd1dd14f7c9d673d27825a630c458360bbac47cdb",
+      "bytes": 267
+    },
+    {
+      "path": "e2e/README.md",
+      "sha256": "4e047cc3f574e640ea3a6d7c62d122aca1c7f1c2099194c4058ca112266604a9",
+      "bytes": 3127
+    },
+    {
+      "path": "e2e/run-all.mjs",
+      "sha256": "c5cd6037785021bab3d40a087309ebff036ec7a670fac2a42189e17bdb2d2d1d",
+      "bytes": 19049
+    },
+    {
+      "path": "e2e/selftest/run-selftest.mjs",
+      "sha256": "8af0ac515b656ff0904465d4f984be167de3ae0df7f9b7a9682a863cf2d40b6d",
+      "bytes": 8354
+    },
+    {
+      "path": "e2e/selftest/suites.json",
+      "sha256": "f443ccd472109c5d09596c0134f7b025808f4fdc31d720b3d924e4768e898af8",
+      "bytes": 143
+    },
+    {
+      "path": "e2e/selftest/suites/st-exit7.mjs",
+      "sha256": "3f0aa598ccfb5a4c60c488574d0a9561a6b06df983eb974f2d6e923b2989dd63",
+      "bytes": 374
+    },
+    {
+      "path": "e2e/selftest/suites/st-health.mjs",
+      "sha256": "298b46b912a6d869a1890280f123d24fc26e9519cdd133349c2d887c3ae519ea",
+      "bytes": 689
+    },
+    {
+      "path": "e2e/selftest/suites/st-pageerror.mjs",
+      "sha256": "c01535bc2523765038506484707d8694cfb969caf10e8a96c704ed6aaa943d19",
+      "bytes": 694
+    },
+    {
+      "path": "e2e/selftest/suites/st-pass.mjs",
+      "sha256": "54766bdd39e645aa56ae5f3bc4921497413115dcfdb3ccf09267bee49d7d15ef",
+      "bytes": 304
+    },
+    {
+      "path": "e2e/selftest/suites/st-timeout.mjs",
+      "sha256": "64e43963b9a21da1e09cdee418451e5ddec0291c9309f119bf05d7639c6d9fbf",
+      "bytes": 214
+    },
+    {
+      "path": "e2e/serve-dist.mjs",
+      "sha256": "0487ebce8245a7176e96a79e649bc287b1d0bbe3f12ac24c86c3f7034a825b48",
+      "bytes": 1403
+    },
+    {
+      "path": "e2e/suites.json",
+      "sha256": "96a8f5c9ef5aeb0211e881dfbde694009b47a55eaabca8772eb735fbe145dc7d",
+      "bytes": 1077
+    },
+    {
+      "path": "index.html",
+      "sha256": "a266a9745281e3b93ce6c06842670dbf656c4e2f8afe790776faf13b978dee5d",
+      "bytes": 1548
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "5a49e2fc5177c25af3afecde402a8617bdf558ee881a63b5e1fc10f8a1949af6",
+      "bytes": 244571
+    },
+    {
+      "path": "package.json",
+      "sha256": "c0d8b6405e917bc3cafb4c80721946bea2fac6c939929f85e725bdc322c0bedc",
+      "bytes": 499
+    },
+    {
+      "path": "postcss.config.js",
+      "sha256": "08910ce1d5cd87d2167e9c78b77262bf985b3f07dc5037ff745ecd6a759fd0c0",
+      "bytes": 67
+    },
+    {
+      "path": "public/push-sw.js",
+      "sha256": "d00ead5ad934539fffd32fd0f99074142347bf16ea832813b8abd2cb72a094fa",
+      "bytes": 3087
+    },
+    {
+      "path": "README-البناء.md",
+      "sha256": "bf1e99c1a72888967ef621976b7f2e8d044a770220e8086be5d9072c1cc3813c",
+      "bytes": 2538
+    },
+    {
+      "path": "src/index.css",
+      "sha256": "cc1a7ad0d019ddb1d32d0ecb588ba0ac26ce41d8625dd6c366348b25f83a28ec",
+      "bytes": 59
+    },
+    {
+      "path": "src/main.jsx",
+      "sha256": "face48475e117304e34d02094b72d2ad80710a1d374f2c5576ae9a2eea4ce5e8",
+      "bytes": 251
+    },
+    {
+      "path": "src/wellness-companion.jsx",
+      "sha256": "efaa4f6b177fe63fb2f158e44e5d824389abb9781d21aee8b31d601f355316fb",
+      "bytes": 874494
+    },
+    {
+      "path": "tailwind.config.js",
+      "sha256": "377f789b1f27a34108b77dc57715041bae7be40358ca8deecb220ed055315adf",
+      "bytes": 119
+    },
+    {
+      "path": "vite.config.js",
+      "sha256": "c726d10c2655118a0fffecee2256108f8e45af4283bc5c988f1f506b73cac3de",
+      "bytes": 996
+    }
+  ]
+}

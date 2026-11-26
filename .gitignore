@@ -1,0 +1,7 @@
+node_modules
+dist
+dist-e2e
+e2e/node_modules
+e2e/*.png
+e2e/*.json.tmp
+e2e/results/

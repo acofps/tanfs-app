@@ -1,0 +1,1 @@
+{ "suites": [ { "name": "st-pass" }, { "name": "st-exit7" }, { "name": "st-timeout" }, { "name": "st-pageerror" }, { "name": "st-health" } ] }
