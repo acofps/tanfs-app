@@ -13,6 +13,8 @@ import {
   Map, Milestone, PauseCircle, PlayCircle, BadgeCheck,
   NotebookPen, ListOrdered
 } from "lucide-react";
+// وضع المتجر — KANAF-ORD-0017 §5. يُحسب مرة واحدة قبل أول رسم (src/storeMode.js).
+import { STORE_MODE } from "./storeMode.js";
 
 /* Simple X (formerly Twitter) glyph — lucide has no X logo, and we avoid
    reproducing the official trademarked artwork, so this is a plain
@@ -317,6 +319,7 @@ async function fetchAvatarObjectUrl() {
  * الذاكرة.
  */
 async function openInvoicePdf(invoiceId, filename) {
+  if (STORE_MODE) return { ok: false, offline: false, status: 0, data: {} }; // A9
   const t = loadTokens();
   if (!t) return { ok: false, offline: false, status: 401, data: {} };
   let res = await fetch(`${API_BASE}/api/payments/invoices/${invoiceId}/pdf`, {
@@ -800,6 +803,24 @@ function mapServerPlans(rows) {
    (ميسر مربوط وفاتورة ضريبية تصدر)، وكان يقرؤه عميل على وشك الدفع.
 --------------------------------------------------------- */
 function PaywallScreen({ onSubscribe, plans = [], subscription, entitled, busy, onRetryPlans }) {
+  // وضع المتجر (B1): بطاقة محايدة مكان الباقات والأسعار وأزرار الاشتراك وعناوينها (A1، A3، A4).
+  // بلا زر ولا ذكر لشراء أو لمكان شراء.
+  if (STORE_MODE) return <StoreUnavailableCard />;
+  return <PaywallPlans onSubscribe={onSubscribe} plans={plans} subscription={subscription} entitled={entitled} busy={busy} onRetryPlans={onRetryPlans} />;
+}
+
+/* B1 — KANAF-ORD-0017 §5. «هذا القسم غير متاح لحسابك حالياً» ولا شيء غيره. */
+function StoreUnavailableCard() {
+  const T = useT();
+  return (
+    <div data-testid="store-unavailable" className="rounded-2xl p-6 text-center" style={{ background: T.surface }}>
+      <h2 className="font-bold text-base" style={{ color: T.ink }}>غير متاح لحسابك</h2>
+      <p className="text-xs mt-2 leading-6" style={{ color: T.muted }}>هذا القسم غير متاح لحسابك حالياً.</p>
+    </div>
+  );
+}
+
+function PaywallPlans({ onSubscribe, plans = [], subscription, entitled, busy, onRetryPlans }) {
   const T = useT();
   const currentId = entitled && subscription ? subscription.planId : null;
   const [selected, setSelected] = useState(null);
@@ -820,7 +841,7 @@ function PaywallScreen({ onSubscribe, plans = [], subscription, entitled, busy, 
     : { title: "تنفس+", body: "اشترك عشان تفتح سند بلا حدود، والخطط الأسبوعية، وبوصلة تنفس، وكل الرحلات والدفاتر." };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-testid="paywall-plans">
       <div className="rounded-2xl p-6 text-center" style={{ background: T.primaryDark }}>
         <Crown size={26} color="#FFD700" className="mx-auto mb-2" />
         <h2 className="text-white font-bold text-base">{header.title}</h2>
@@ -2451,7 +2472,7 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
       if (!r.ok) {
         /* رسالة لكل سبب بدل «خطأ في الاتصال» للجميع. */
         const why = r.offline ? "صار خطأ في الاتصال. تأكد من الشبكة وحاول مرة ثانية."
-          : r.status === 402 ? "سند متاح لمشتركي تنفس+. تقدر تشترك من حسابي ← الاشتراك."
+          : r.status === 402 ? (STORE_MODE ? "سند غير متاح لحسابك حالياً." : "سند متاح لمشتركي تنفس+. تقدر تشترك من حسابي ← الاشتراك.")
           : r.status === 429 ? "أرسلت رسائل كثيرة خلال وقت قصير. خذ نفس وارجع بعد دقائق."
           : r.status === 409 ? "لحظة، فيه رد لسا ما وصل."
           : r.status === 401 ? "انتهت جلستك. سجّل دخولك من جديد."
@@ -3860,7 +3881,7 @@ function CBTHubScreen({ sessions, onOpenTool, onOpenBreathing, onCrisis, require
               </div>
               <div className="flex items-center gap-1">
                 {c.free && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: T.accentSoft, color: T.primaryDark }}>مجاني دايماً</span>}
-                {c.plus && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5" style={{ background: T.primaryDark, color: "#fff" }}><Crown size={9} /> تنفس+</span>}
+                {c.plus && !STORE_MODE && <span data-testid="plus-badge" className="text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5" style={{ background: T.primaryDark, color: "#fff" }}><Crown size={9} /> تنفس+</span>}
                 <ChevronLeft size={16} color={T.muted} />
               </div>
             </button>
@@ -4030,7 +4051,7 @@ function CheckThoughtTool({ initialDraft, onSaveDraft, onComplete, onExit, onCri
             <button onClick={() => setGoDeep(false)} className="py-2.5 rounded-lg text-sm font-bold" style={{ background: goDeep === false ? T.primary : T.surfaceAlt, color: goDeep === false ? "#fff" : T.muted }}>لا، يكفيني كذا</button>
           </div>
           {!hasPlusAccess && (
-            <p className="text-[11px] mt-2 leading-5" style={{ color: T.muted }}>الفحص المتعمق ضمن تنفس+ — الفحص السريع يبقى متاح ومكتمل دايماً.</p>
+            <p data-testid="deep-check-note" className="text-[11px] mt-2 leading-5" style={{ color: T.muted }}>{STORE_MODE ? "الفحص المتعمق غير متاح لحسابك حالياً — الفحص السريع يبقى متاح ومكتمل دايماً." : "الفحص المتعمق ضمن تنفس+ — الفحص السريع يبقى متاح ومكتمل دايماً."}</p>
           )}
         </div>
       </CBTStepChrome>
@@ -5674,8 +5695,9 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
           )}
         </div>
 
-        {/* Subscription */}
-        <div className="rounded-2xl p-5" style={{ background: T.surface }}>
+        {/* Subscription — وضع المتجر: لا يُرسم لغير المشترك (B3)، ويبقى للمشترك للقراءة والإنهاء (B4). */}
+        {!(STORE_MODE && !subscription) && (
+        <div data-testid="profile-subscription" className="rounded-2xl p-5" style={{ background: T.surface }}>
           <div className="flex items-center gap-2 mb-3">
             <Crown size={16} color={T.primary} />
             <span className="text-sm font-bold" style={{ color: T.ink }}>الاشتراك</span>
@@ -5686,15 +5708,15 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
                 <div>
                   <div className="text-sm font-bold" style={{ color: T.ink }}>{subscription.label}</div>
                   <div className="text-[11px] mt-0.5" style={{ color: T.muted }}>
-                    اشتركت بتاريخ {new Date(subscription.startedAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}
+                    {STORE_MODE ? "بدأ في" : "اشتركت بتاريخ"} {new Date(subscription.startedAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}
                   </div>
                   {subscription.renewalDate && (
                     <div className="text-[11px] mt-0.5" style={{ color: T.muted }}>
-                      {subscription.cancelAtPeriodEnd ? "ينتهي في" : "يتجدد في"}{" "}
+                      {subscription.cancelAtPeriodEnd ? "ينتهي في" : STORE_MODE ? "ساري حتى" : "يتجدد في"}{" "}
                       {new Date(subscription.renewalDate).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}
                     </div>
                   )}
-                  {subscription.price && (
+                  {subscription.price && !STORE_MODE && (
                     <div className="text-[11px] mt-0.5" style={{ color: T.muted }}>
                       {Number(subscription.price).toFixed(2)} {subscription.currency === "SAR" ? "ريال" : subscription.currency}
                     </div>
@@ -5708,9 +5730,11 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
                     : subscription.status === "trialing" ? "تجربة" : "نشط"}
                 </span>
               </div>
-              <button onClick={onManageSubscription} className="w-full py-2.5 rounded-lg text-xs font-bold" style={{ background: T.surfaceAlt, color: T.primary }}>
-                تغيير الباقة
-              </button>
+              {!STORE_MODE && (
+                <button onClick={onManageSubscription} className="w-full py-2.5 rounded-lg text-xs font-bold" style={{ background: T.surfaceAlt, color: T.primary }}>
+                  تغيير الباقة
+                </button>
+              )}
               {/* إنهاء الاشتراك وإعادة تفعيله — KANAF-ORD-0001 R15-10.
                   لا خصم تلقائياً في تنفس أصلاً: كل تجديد فاتورة تدفعها بنفسك.
                   فالإنهاء هنا لا «يوقف خصماً»، ولا يسترد مبلغاً — يعني فقط أن
@@ -5723,7 +5747,7 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
               {confirmingCancel && (
                 <div className="mt-2 p-3 rounded-xl" style={{ background: T.surfaceAlt }}>
                   <p className="text-[11px] leading-6 mb-2" style={{ color: T.ink }}>
-                    ما فيه خصم تلقائي في تنفس — التجديد دايم بفاتورة تدفعها بنفسك.
+                    {STORE_MODE ? "" : "ما فيه خصم تلقائي في تنفس — التجديد دايم بفاتورة تدفعها بنفسك. "}
                     الإنهاء يعني إن اشتراكك يتوقف بنهاية المدة المدفوعة
                     {subscription.renewalDate ? ` (${new Date(subscription.renewalDate).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")})` : ""}
                     وتظل تستفيد منه لين ذاك اليوم. الإنهاء ما يرجّع مبلغ مدفوع، وتقدر تتراجع عنه قبل نهاية المدة.
@@ -5759,9 +5783,11 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
             </div>
           )}
         </div>
+        )}
 
-        {/* Billing / invoices */}
-        <div className="rounded-2xl p-5" style={{ background: T.surface }}>
+        {/* Billing / invoices — وضع المتجر: لا تُجلب ولا تُرسم (A9). */}
+        {!STORE_MODE && (
+        <div data-testid="invoices" className="rounded-2xl p-5" style={{ background: T.surface }}>
           <div className="flex items-center gap-2 mb-3">
             <Receipt size={16} color={T.primary} />
             <span className="text-sm font-bold" style={{ color: T.ink }}>الفواتير</span>
@@ -5806,6 +5832,7 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
           )}
           {invoiceErr && <p className="text-[11px] mt-2" style={{ color: T.crisis }}>{invoiceErr}</p>}
         </div>
+        )}
 
         {/* PIN lock */}
         <div className="rounded-2xl p-5" style={{ background: T.surface }}>
@@ -6322,8 +6349,10 @@ function AccountHubScreen({ onNavigate }) {
           );
         })}
       </div>
-      <p className="text-[11px] text-center leading-5" style={{ color: T.muted }}>
-        الاشتراك والفواتير وحذف الحساب موجودين بالملف الشخصي — اضغط أيقونة المستخدم بأعلى الشاشة.
+      <p data-testid="account-footer" className="text-[11px] text-center leading-5" style={{ color: T.muted }}>
+        {STORE_MODE
+          ? "حذف الحساب موجود بالملف الشخصي — اضغط أيقونة المستخدم بأعلى الشاشة."
+          : "الاشتراك والفواتير وحذف الحساب موجودين بالملف الشخصي — اضغط أيقونة المستخدم بأعلى الشاشة."}
       </p>
     </div>
   );
@@ -7056,8 +7085,8 @@ function WeeklyCompassScreen({ report, onGoToTracking, onCrisis, isCurrentWeekPr
         </p>
       </div>
 
-      {!hasPlusAccess && (
-        <div className="rounded-2xl p-4" style={{ background: T.surface }}>
+      {!hasPlusAccess && !STORE_MODE && (
+        <div data-testid="compass-plus-upsell" className="rounded-2xl p-4" style={{ background: T.surface }}>
           <div className="flex items-center gap-2 mb-2">
             <Crown size={15} color={T.primary} />
             <span className="text-xs font-bold" style={{ color: T.ink }}>تنفس+</span>
@@ -7234,7 +7263,7 @@ function canEnrollInJourney({ journey, enrollments, hasPlusAccess, safetySuspend
   // أوقفه مسؤول أصلاً.
   if (!isJourneyPublished(journey)) reasons.push("هذي الرحلة غير متاحة حالياً");
   else if (journeyReviewStatus(journey) !== "approved") reasons.push("محتوى هذي الرحلة قيد المراجعة السريرية ولسا ما نُشر للعموم");
-  if (journeyTier(journey) === "plus" && !hasPlusAccess) reasons.push("هذي الرحلة تحتاج اشتراك تنفس+");
+  if (journeyTier(journey) === "plus" && !hasPlusAccess) reasons.push(STORE_MODE ? "هذي الرحلة غير متاحة لحسابك حالياً" : "هذي الرحلة تحتاج اشتراك تنفس+");
   if (journey.type === "primary") {
     const activePrimary = (enrollments || []).find((e) => e.type === "primary" && [ENROLLMENT_STATUS.ACTIVE, ENROLLMENT_STATUS.PAUSED].includes(e.status));
     if (activePrimary && activePrimary.journeyKey !== journey.journey_key) reasons.push("عندك رحلة رئيسية نشطة بالفعل — أوقفها مؤقتاً أول");
@@ -8658,8 +8687,8 @@ function JourneysHubScreen({ journeys, enrollments, onOpenJourney, onOpenActive,
                     {j.is_context_overlay && (
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: T.surfaceAlt, color: T.primary }}>🔗 نسخة سياقية</span>
                     )}
-                    {journeyTier(j) === "plus" && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5" style={{ background: T.primaryDark, color: "#fff" }}><Crown size={9} /> تنفس+</span>
+                    {journeyTier(j) === "plus" && !STORE_MODE && (
+                      <span data-testid="plus-badge" className="text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5" style={{ background: T.primaryDark, color: "#fff" }}><Crown size={9} /> تنفس+</span>
                     )}
                     {journeyReviewStatus(j) !== "approved" && (
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: T.crisisSoft, color: T.crisis }}>🧪 قيد المراجعة السريرية</span>
@@ -9329,7 +9358,7 @@ function canOpenNotebook({ template, hasPlusAccess }) {
   if (!template) return { allowed: false, reasons: ["الدفتر غير موجود"] };
   if (!isNotebookPublished(template)) reasons.push("هذا الدفتر غير متاح حالياً");
   else if (notebookReviewStatus(template) !== "approved") reasons.push("محتوى هذا الدفتر قيد المراجعة السريرية ولسا ما نُشر للعموم");
-  if (notebookTier(template) === "plus" && !hasPlusAccess) reasons.push("هذا الدفتر يحتاج اشتراك تنفس+");
+  if (notebookTier(template) === "plus" && !hasPlusAccess) reasons.push(STORE_MODE ? "هذا الدفتر غير متاح لحسابك حالياً" : "هذا الدفتر يحتاج اشتراك تنفس+");
   return { allowed: reasons.length === 0, reasons };
 }
 
@@ -10489,8 +10518,8 @@ function NotebooksHubScreen({ templates, entries, onOpenFreeWriting, onOpenTempl
                   <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: T.surfaceAlt, color: T.muted }}>{t.expected_minutes} دقائق</span>
                   <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: T.surfaceAlt, color: T.muted }}>{t.questions.length} أسئلة</span>
                   {t.sensitiveWarning && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: T.accentSoft, color: T.primaryDark }}>يحتاج تنبيه إضافي</span>}
-                  {notebookTier(t) === "plus" && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5" style={{ background: T.primaryDark, color: "#fff" }}><Crown size={9} /> تنفس+</span>
+                  {notebookTier(t) === "plus" && !STORE_MODE && (
+                    <span data-testid="plus-badge" className="text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5" style={{ background: T.primaryDark, color: "#fff" }}><Crown size={9} /> تنفس+</span>
                   )}
                   {notebookReviewStatus(t) !== "approved" && (
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: T.crisisSoft, color: T.crisis }}>🧪 قيد المراجعة السريرية</span>
@@ -11444,6 +11473,7 @@ export default function App() {
      الإقلاع لا عند فتح شاشة الاشتراك، فلا ينتظر من ضغط الزر.
      ============================================================ */
   const loadPlans = React.useCallback(async () => {
+    if (STORE_MODE) return; // A1: في وضع المتجر لا تُجلب الباقات ولا أسعارها.
     const r = await api("/api/payments/plans");
     if (r.ok && Array.isArray(r.data.plans)) setPlans(mapServerPlans(r.data.plans));
   }, []);
@@ -11474,6 +11504,7 @@ export default function App() {
           : null
       );
     }
+    if (STORE_MODE) return; // A9: الاستحقاق أعلاه يبقى؛ الفواتير لا تُجلب.
     const i = await api("/api/payments/invoices", { auth: true });
     if (i.ok) {
       setInvoices(
@@ -11515,6 +11546,8 @@ export default function App() {
      وصل: رابط النجاح يمكن فتحه يدوياً.
    */
   const handleSubscribe = async (planId) => {
+    // A2: حارس أخير ولو وصلها أحد من مسار لم يُخفَ — لا فاتورة ولا انتقال إلى صفحة الدفع.
+    if (STORE_MODE) return;
     if (!user) { setAuthOpen(true); return; }
     setSubscribeBusy(true);
     const r = await api("/api/payments/create-invoice", { method: "POST", body: { planId }, auth: true });
@@ -11576,7 +11609,7 @@ export default function App() {
   // Reminders: trial ending in 2 days, subscription ending in 2 days.
   // Fixed ids prevent the same reminder from being added more than once.
   useEffect(() => {
-    if (user && !subscribed && trialStartedAt && daysLeft === 2) {
+    if (user && !subscribed && trialStartedAt && daysLeft === 2 && !STORE_MODE) { // A6
       addNotification("باقي يومين على انتهاء تجربتك المجانية", "اشترك الآن عشان تستمر بالاستفادة من سند والخطط الأسبوعية بدون انقطاع.", "warning", "trial-2days");
     }
   }, [daysLeft, subscribed, trialStartedAt, user]);
@@ -11584,7 +11617,7 @@ export default function App() {
   useEffect(() => {
     if (subscription && subscriptionDaysLeft === 2) {
       // المعرّف من نهاية الفترة: تجديد أو تمديد يغيّرها فيستحق تذكيراً جديداً لاحقاً، والفترة نفسها لا تكرره
-      addNotification("باقي يومين على انتهاء اشتراكك", `باقة ${subscription.label} بتنتهي قريباً — جدّدها عشان ما ينقطع وصولك.`, "warning", `sub-2days-${subscription.currentPeriodEnd}`);
+      addNotification("باقي يومين على انتهاء اشتراكك", STORE_MODE ? `باقة ${subscription.label} بتنتهي قريباً.` : `باقة ${subscription.label} بتنتهي قريباً — جدّدها عشان ما ينقطع وصولك.`, "warning", `sub-2days-${subscription.currentPeriodEnd}`);
     }
   }, [subscriptionDaysLeft, subscription]);
 
@@ -12444,8 +12477,8 @@ export default function App() {
                 والبديل يقول ما هو صحيح فقط: دعوة للاشتراك بلا عدّاد
                 لا يعدّ شيئاً.
                 ------------------------------------------------------ */}
-            {user && !subscribed && (
-              <div className="rounded-xl p-2.5 mb-4 flex items-center justify-between" style={{ background: T.accentSoft }}>
+            {user && !subscribed && !STORE_MODE && ( /* A5 */
+              <div data-testid="plus-promo" className="rounded-xl p-2.5 mb-4 flex items-center justify-between" style={{ background: T.accentSoft }}>
                 <button
                   onClick={() => setShowPaywall(true)}
                   className="text-[11px] font-bold text-right"
@@ -12626,7 +12659,7 @@ export default function App() {
                   <button onClick={() => setShowPaywall(false)} className="p-1.5 rounded-full" style={{ background: T.surfaceAlt }}>
                     <ChevronLeft size={16} color={T.muted} />
                   </button>
-                  <h2 className="text-base font-extrabold" style={{ color: T.ink }}>{subscription ? "تغيير الباقة" : "الاشتراك"}</h2>
+                  <h2 className="text-base font-extrabold" style={{ color: T.ink }}>{STORE_MODE ? "" : subscription ? "تغيير الباقة" : "الاشتراك"}</h2>
                 </div>
                 <PaywallScreen onSubscribe={handleSubscribe} plans={plans} subscription={subscription} entitled={subscribed} busy={subscribeBusy} onRetryPlans={loadPlans} />
               </div>

@@ -24,9 +24,45 @@ jobs:
 
       - run: npm run build
 
+      # Store mode (KANAF-ORD-0017 §5.3): which signals count.
+      - name: Store-mode detection
+        run: npm test
+
       - name: List what was built
         run: |
           cd dist
           find . -type f | sort | while read -r f; do
             printf '%s  %8s  %s\n' "$(sha256sum "$f" | cut -c1-16)" "$(wc -c < "$f")" "$f"
           done | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # What the built site shows with each signal. Its own job on ubuntu-24.04: Playwright 1.56, pinned
+  # in e2e/, has no browser build for ubuntu-latest (26.04).
+  store-mode:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: Browser for the store-mode check
+        run: |
+          npm ci --prefix e2e
+          npx --prefix e2e playwright install --with-deps chromium
+
+      - name: Store mode on the built site (12 purchase places, 11 signal cases, acceptance checks)
+        run: node test/store-mode.browser.mjs test-results/store-mode
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: store-mode-evidence-${{ github.run_number }}
+          path: test-results/store-mode/
+          retention-days: 30
