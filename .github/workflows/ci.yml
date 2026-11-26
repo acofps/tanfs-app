@@ -24,6 +24,25 @@ jobs:
 
       - run: npm run build
 
+      # Store mode (KANAF-ORD-0017 §5.3): which signals count, and what the built site shows with each.
+      - name: Store-mode detection
+        run: npm test
+
+      - name: Browser for the store-mode check
+        run: |
+          npm ci --prefix e2e
+          npx --prefix e2e playwright install --with-deps chromium
+
+      - name: Store mode on the built site (12 purchase places, 11 signal cases, acceptance checks)
+        run: node test/store-mode.browser.mjs test-results/store-mode
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: store-mode-evidence-${{ github.run_number }}
+          path: test-results/store-mode/
+          retention-days: 30
+
       - name: List what was built
         run: |
           cd dist
