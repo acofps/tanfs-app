@@ -28,6 +28,13 @@ jobs:
       - name: Store-mode detection
         run: npm test
 
+      - name: List what was built
+        run: |
+          cd dist
+          find . -type f | sort | while read -r f; do
+            printf '%s  %8s  %s\n' "$(sha256sum "$f" | cut -c1-16)" "$(wc -c < "$f")" "$f"
+          done | tee -a "$GITHUB_STEP_SUMMARY"
+
   # What the built site shows with each signal. Its own job on ubuntu-24.04: Playwright 1.56, pinned
   # in e2e/, has no browser build for ubuntu-latest (26.04).
   store-mode:
