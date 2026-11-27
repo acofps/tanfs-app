@@ -60,9 +60,16 @@ jobs:
       - name: Store mode on the built site (12 purchase places, 11 signal cases, acceptance checks)
         run: node test/store-mode.browser.mjs test-results/store-mode
 
+      # KANAF-ORD-0021 §2: the first load retries silently while the server wakes up.
+      - name: First load after the server sleeps (5 cases)
+        if: always()
+        run: node test/first-load.browser.mjs dist test-results/first-load
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: store-mode-evidence-${{ github.run_number }}
-          path: test-results/store-mode/
+          path: |
+            test-results/store-mode/
+            test-results/first-load/
           retention-days: 30

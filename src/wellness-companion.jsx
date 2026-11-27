@@ -160,6 +160,30 @@ async function rawRequest(path, { method = "GET", body, token, timeoutMs = REQUE
   return { ok: res.ok, offline: false, status: res.status, data: data || {} };
 }
 
+/* ============================================================
+   أول تحميل بعد نوم الخادم — KANAF-ORD-0021 §2.
+
+   الخادم على Render ينام بعد خمول، وأول طلب يوقظه فيتأخر رده أو
+   يفشل اتصاله. فكان أول زائر بعد الخمول يرى «ما قدرنا نحمّل المحتوى»
+   والخادم في طريقه إلى العمل.
+
+   طلبا الإقلاع (الكتالوج واستعادة الجلسة) يُعادان بصمت حين يفشلان
+   بانتهاء المهلة أو انقطاع الشبكة فقط: ثلاث إعادات على الأكثر بعد
+   ٢ ثم ٤ ثم ٨ ثوانٍ، والشاشة على مؤشر التحميل. ردّ من الخادم نفسه
+   (4xx أو 5xx) حالة حقيقية لا تُعاد، وتُعرض كما هي.
+   ============================================================ */
+const FIRST_LOAD_RETRY_DELAYS_MS = [2000, 4000, 8000];
+const isColdStartFailure = (r) => !r.ok && r.status === 0 && Boolean(r.offline || r.timeout);
+async function withFirstLoadRetry(call, delays = FIRST_LOAD_RETRY_DELAYS_MS) {
+  let r = await call();
+  for (const ms of delays) {
+    if (!isColdStartFailure(r)) return r;
+    await new Promise((done) => setTimeout(done, ms));
+    r = await call();
+  }
+  return r;
+}
+
 /** يجدّد الجلسة بصمت. رمز التجديد يُدوَّر عند كل استخدام.
 
     طيران واحد فقط (KANAF-ORD-0001 X05): الخادم صار يقبل رمز التجديد
@@ -418,7 +442,7 @@ try {
 } catch {}
 
 async function fetchCatalog() {
-  const r = await api("/api/content/catalog");
+  const r = await withFirstLoadRetry(() => api("/api/content/catalog"));
   if (r.ok && r.data && r.data.types) {
     SERVER_CATALOG = r.data;
     try { window.localStorage.setItem(CATALOG_KEY, JSON.stringify(r.data)); } catch {}
@@ -955,7 +979,7 @@ function CrisisPanel({ onClose, onOpenBreathing, safetyPlan, supportCircle, onOp
       style={{ background: "rgba(18,51,47,0.55)" }}
     >
       <div
-        className="w-full sm:max-w-md rounded-2xl overflow-hidden max-h-[90vh] overflow-y-auto"
+        className="w-full sm:max-w-md rounded-2xl overflow-hidden max-h-[90vh] overflow-y-auto md:max-w-lg"
         style={{ background: T.surface, border: `1px solid ${T.crisis}` }}
       >
         {stage === "ask" && (
@@ -992,7 +1016,7 @@ function CrisisPanel({ onClose, onOpenBreathing, safetyPlan, supportCircle, onOp
                 ملاحظة: ما فيه مراقبة بشرية لحظية لما تكتبه هنا، وتنفس مو
                 خدمة طوارئ.
               </p>
-              <button onClick={onClose} className="w-full text-xs py-1" style={{ color: T.muted }}>إغلاق</button>
+              <button onClick={onClose} className="w-full text-xs py-1 md:py-3 md:text-sm" style={{ color: T.muted }}>إغلاق</button>
             </div>
           </>
         )}
@@ -1037,7 +1061,7 @@ function CrisisPanel({ onClose, onOpenBreathing, safetyPlan, supportCircle, onOp
                   </span>
                 </a>
               </div>
-              <button onClick={() => setStage("ask")} className="w-full mt-2 text-sm py-2 rounded-lg" style={{ color: T.muted }}>رجوع</button>
+              <button onClick={() => setStage("ask")} className="w-full mt-2 text-sm py-2 rounded-lg md:min-h-[44px]" style={{ color: T.muted }}>رجوع</button>
             </div>
           </>
         )}
@@ -1091,8 +1115,8 @@ function CrisisPanel({ onClose, onOpenBreathing, safetyPlan, supportCircle, onOp
                   روح لتمرين التنفس الآن
                 </button>
               )}
-              <button onClick={() => setStage("ask")} className="w-full mt-1 text-sm py-2 rounded-lg" style={{ color: T.muted }}>رجوع</button>
-              <button onClick={onClose} className="w-full text-xs py-1" style={{ color: T.muted }}>إغلاق</button>
+              <button onClick={() => setStage("ask")} className="w-full mt-1 text-sm py-2 rounded-lg md:min-h-[44px]" style={{ color: T.muted }}>رجوع</button>
+              <button onClick={onClose} className="w-full text-xs py-1 md:py-3 md:text-sm" style={{ color: T.muted }}>إغلاق</button>
             </div>
           </>
         )}
@@ -1134,7 +1158,7 @@ function Slider({ label, icon: Icon, value, onChange, lowLabel, highLabel }) {
         max={10}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full accent-current"
+        className="w-full accent-current md:h-11"
         style={{ accentColor: T.primary }}
       />
       <div className="flex justify-between text-[11px] mt-1" style={{ color: T.muted }}>
@@ -1204,7 +1228,8 @@ function HomeScreen({ logs, onLog, logSyncFailed, onGoToScreening, requireAuth, 
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 md:space-y-0 md:grid md:grid-cols-5 md:gap-5 md:items-start">
+      <div className="space-y-5 md:col-span-3">
       <div
         className="rounded-2xl p-6 relative overflow-hidden"
         style={{ background: `linear-gradient(135deg, ${T.primary}, ${T.accent})` }}
@@ -1258,7 +1283,7 @@ function HomeScreen({ logs, onLog, logSyncFailed, onGoToScreening, requireAuth, 
               <button
                 key={t}
                 onClick={() => toggleTag(t)}
-                className="text-xs px-3 py-1.5 rounded-full font-medium transition"
+                className="text-xs px-3 py-1.5 rounded-full font-medium transition md:text-sm md:px-4 md:min-h-[44px]"
                 style={{
                   background: tags.includes(t) ? T.primary : T.surfaceAlt,
                   color: tags.includes(t) ? "#fff" : T.muted,
@@ -1334,6 +1359,9 @@ function HomeScreen({ logs, onLog, logSyncFailed, onGoToScreening, requireAuth, 
         </div>
       )}
 
+      </div>
+
+      <div className="space-y-5 md:col-span-2">
       <button onClick={onOpenCbtHub} className="w-full rounded-2xl p-4 flex items-center justify-between" style={{ background: T.surface, border: `1.5px solid ${T.primary}` }}>
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-xl" style={{ background: T.accentSoft }}><RotateCcw size={17} color={T.primary} /></div>
@@ -1411,6 +1439,7 @@ function HomeScreen({ logs, onLog, logSyncFailed, onGoToScreening, requireAuth, 
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
@@ -2501,12 +2530,12 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
   };
 
   return (
-    <div className="flex flex-col" style={{ height: "70vh" }}>
+    <div className="flex flex-col md:max-w-2xl md:mx-auto md:w-full" style={{ height: "70vh" }}>
       <div className="flex-1 overflow-y-auto space-y-1 pb-3 pr-1">
         {messages.map((m, i) => (
           <div key={i} className={`flex flex-col ${m.role === "user" ? "items-start" : "items-end"} mb-2`}>
             <div
-              className="max-w-[80%] text-sm p-3 rounded-2xl leading-6"
+              className="max-w-[80%] text-sm p-3 rounded-2xl leading-6 md:max-w-[65%] md:text-base md:leading-7 md:p-4"
               style={{
                 background: m.role === "user" ? T.surfaceAlt : T.primary,
                 color: m.role === "user" ? T.ink : "#fff",
@@ -2517,7 +2546,7 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
             {m.role === "assistant" && (
               <button
                 onClick={() => setMessages((all) => all.map((x, j) => (j === i ? { ...x, flagged: true } : x)))}
-                className="flex items-center gap-1 mt-1 text-[10px]"
+                className="flex items-center gap-1 mt-1 text-[10px] md:text-xs md:min-h-[44px]"
                 style={{ color: m.flagged ? T.crisis : T.muted }}
                 disabled={m.flagged}
               >
@@ -2556,7 +2585,7 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
         <button
           onClick={send}
           disabled={loading}
-          className="p-3 rounded-xl"
+          className="p-3 rounded-xl md:min-w-[44px] md:min-h-[44px] md:flex md:items-center md:justify-center"
           style={{ background: T.accent, color: "#fff" }}
         >
           <Send size={18} />
@@ -2606,7 +2635,7 @@ function ProfileSetupScreen({ name, onComplete, onSkip }) {
   return (
     <div dir="rtl" style={{ fontFamily: FONT, background: T.bg, minHeight: "100vh" }} className="flex items-center justify-center p-4">
       <style>{`@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');`}</style>
-      <div className="w-full max-w-sm">
+      <div className="w-full max-w-sm md:max-w-md">
         <div className="flex flex-col items-center mb-6">
           <h1 className="text-lg font-extrabold text-center" style={{ color: T.primaryDark }}>أهلاً {name} 👋</h1>
           <p className="text-xs mt-1 text-center leading-6" style={{ color: T.muted }}>
@@ -2922,7 +2951,7 @@ function AuthScreen({ onAuth }) {
   if (step === "forgot") {
     return (
       <div dir="rtl" style={{ fontFamily: FONT, background: T.bg, minHeight: "100vh" }} className="flex items-center justify-center p-4">
-        <div className="w-full max-w-sm">
+        <div className="w-full max-w-sm md:max-w-md">
           <div className="flex flex-col items-center mb-6">
             <KeyRound size={30} color={T.primary} />
             <h1 className="text-lg font-extrabold mt-2 text-center" style={{ color: T.primaryDark }}>نسيت كلمة المرور</h1>
@@ -2975,7 +3004,7 @@ function AuthScreen({ onAuth }) {
     const canSubmit = resetCode.length === 6 && newPass.length >= 8 && !resetBusy;
     return (
       <div dir="rtl" style={{ fontFamily: FONT, background: T.bg, minHeight: "100vh" }} className="flex items-center justify-center p-4">
-        <div className="w-full max-w-sm">
+        <div className="w-full max-w-sm md:max-w-md">
           <div className="flex flex-col items-center mb-6">
             <KeyRound size={30} color={T.primary} />
             <h1 className="text-lg font-extrabold mt-2 text-center" style={{ color: T.primaryDark }}>كلمة مرور جديدة</h1>
@@ -3043,7 +3072,7 @@ function AuthScreen({ onAuth }) {
     return (
       <div dir="rtl" style={{ fontFamily: FONT, background: T.bg, minHeight: "100vh" }} className="flex items-center justify-center p-4">
         <style>{`@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');`}</style>
-        <div className="w-full max-w-sm">
+        <div className="w-full max-w-sm md:max-w-md">
           <div className="flex flex-col items-center mb-6">
             <Mail size={30} color={T.primary} />
             <h1 className="text-lg font-extrabold mt-2 text-center" style={{ color: T.primaryDark }}>تحقق من بريدك الإلكتروني</h1>
@@ -3104,7 +3133,7 @@ function AuthScreen({ onAuth }) {
   return (
     <div dir="rtl" style={{ fontFamily: FONT, background: T.bg, minHeight: "100vh" }} className="flex items-center justify-center p-4">
       <style>{`@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');`}</style>
-      <div className="w-full max-w-sm">
+      <div className="w-full max-w-sm md:max-w-md">
         <div className="flex flex-col items-center mb-6">
           <img src="data:image/png;base64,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" alt="تنفس" style={{ width: 64, height: 64 }} />
           <div className="text-2xl font-extrabold mt-2" style={{ color: T.ink }}>تنفس</div>
@@ -3113,13 +3142,13 @@ function AuthScreen({ onAuth }) {
           </p>
         </div>
 
-        <div className="rounded-2xl p-5" style={{ background: T.surface }}>
+        <div className="rounded-2xl p-5 md:p-8" style={{ background: T.surface }}>
           <div className="flex mb-4 rounded-xl overflow-hidden" style={{ background: T.surfaceAlt }}>
             {["login", "register"].map((m) => (
               <button
                 key={m}
                 onClick={() => { setMode(m); setErr(""); }}
-                className="flex-1 py-2 text-sm font-bold"
+                className="flex-1 py-2 text-sm font-bold md:min-h-[44px]"
                 style={{ background: mode === m ? T.primary : "transparent", color: mode === m ? "#fff" : T.muted }}
               >
                 {m === "login" ? "تسجيل الدخول" : "حساب جديد"}
@@ -3160,19 +3189,19 @@ function AuthScreen({ onAuth }) {
           )}
 
           {mode === "register" && (
-            <div className="flex items-center gap-2 mb-3 p-3 rounded-xl" style={{ background: T.surfaceAlt }}>
+            <div className="flex items-center gap-2 mb-3 p-3 rounded-xl md:py-1" style={{ background: T.surfaceAlt }}>
               <User size={16} color={T.muted} />
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="الاسم" className="flex-1 bg-transparent text-sm outline-none" style={{ color: T.ink }} />
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="الاسم" className="flex-1 bg-transparent text-sm outline-none md:min-h-[44px]" style={{ color: T.ink }} />
             </div>
           )}
-          <div className="flex items-center gap-2 mb-3 p-3 rounded-xl" style={{ background: T.surfaceAlt }}>
+          <div className="flex items-center gap-2 mb-3 p-3 rounded-xl md:py-1" style={{ background: T.surfaceAlt }}>
             <Mail size={16} color={T.muted} />
-            <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="البريد الإلكتروني" type="email" className="flex-1 bg-transparent text-sm outline-none" style={{ color: T.ink }} />
+            <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="البريد الإلكتروني" type="email" className="flex-1 bg-transparent text-sm outline-none md:min-h-[44px]" style={{ color: T.ink }} />
           </div>
-          <div className="flex items-center gap-2 mb-1 p-3 rounded-xl" style={{ background: T.surfaceAlt }}>
+          <div className="flex items-center gap-2 mb-1 p-3 rounded-xl md:py-1" style={{ background: T.surfaceAlt }}>
             <Lock size={16} color={T.muted} />
-            <input value={password} onChange={(e) => setPassword(e.target.value)} placeholder="كلمة المرور" type={showPw ? "text" : "password"} className="flex-1 bg-transparent text-sm outline-none" style={{ color: T.ink }} />
-            <button onClick={() => setShowPw((s) => !s)}>{showPw ? <EyeOff size={15} color={T.muted} /> : <Eye size={15} color={T.muted} />}</button>
+            <input value={password} onChange={(e) => setPassword(e.target.value)} placeholder="كلمة المرور" type={showPw ? "text" : "password"} className="flex-1 bg-transparent text-sm outline-none md:min-h-[44px]" style={{ color: T.ink }} />
+            <button onClick={() => setShowPw((s) => !s)} className="md:w-11 md:h-11 md:flex md:items-center md:justify-center">{showPw ? <EyeOff size={15} color={T.muted} /> : <Eye size={15} color={T.muted} />}</button>
           </div>
 
           {err && <p className="text-xs mt-2" style={{ color: T.crisis }}>{err}</p>}
@@ -3192,7 +3221,7 @@ function AuthScreen({ onAuth }) {
           {mode === "login" && (
             <button
               onClick={() => { setStep("forgot"); setErr(""); }}
-              className="w-full text-center text-[11px] font-bold mt-3 underline"
+              className="w-full text-center text-[11px] font-bold mt-3 underline md:min-h-[44px] md:text-xs"
               style={{ color: T.primary }}
             >
               نسيت كلمة المرور؟
@@ -3204,7 +3233,7 @@ function AuthScreen({ onAuth }) {
             ولا نحن. تسجيل الدخول يبقى فعّالاً على هذا الجهاز حتى تسجّل الخروج.
           </p>
 
-          <button onClick={() => setShowPolicy(true)} className="w-full text-center text-[11px] font-bold mt-3 underline" style={{ color: T.primary }}>
+          <button onClick={() => setShowPolicy(true)} className="w-full text-center text-[11px] font-bold mt-3 underline md:min-h-[44px] md:text-xs" style={{ color: T.primary }}>
             سياسة الخصوصية
           </button>
 
@@ -3543,7 +3572,7 @@ function FeelingsPicker({ selected, onChange }) {
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && addCustom()}
           placeholder="ابحث أو أضف شعور..."
-          className="flex-1 bg-transparent text-sm outline-none"
+          className="flex-1 bg-transparent text-sm outline-none md:min-h-[44px]"
           style={{ color: T.ink }}
         />
       </div>
@@ -4658,9 +4687,9 @@ function BreathingScreen() {
   return (
     <div className="space-y-5">
       <Disclaimer />
-      <div className="rounded-2xl p-8 flex flex-col items-center justify-center" style={{ background: T.surface, minHeight: 340 }}>
+      <div className="rounded-2xl p-8 flex flex-col items-center justify-center md:!min-h-[520px]" style={{ background: T.surface, minHeight: 340 }}>
         <div
-          className="rounded-full flex items-center justify-center"
+          className="rounded-full flex items-center justify-center md:!w-[240px] md:!h-[240px]"
           style={{
             width: 160,
             height: 160,
@@ -4669,13 +4698,13 @@ function BreathingScreen() {
             transition: `transform ${current.ms || 4000}ms ease-in-out`,
           }}
         >
-          <span className="text-white font-bold text-sm">{running ? phase : "جاهز؟"}</span>
+          <span className="text-white font-bold text-sm md:text-xl">{running ? phase : "جاهز؟"}</span>
         </div>
-        <p className="text-xs mt-6" style={{ color: T.muted }}>تمرين تنفس 4-7-8 — شهيق 4 ثوانٍ، حبس 7، زفير 8</p>
-        {running && <p className="text-xs mt-1 font-bold" style={{ color: T.primary }}>دورات مكتملة: {cycles}</p>}
+        <p className="text-xs mt-6 md:text-sm md:mt-10" style={{ color: T.muted }}>تمرين تنفس 4-7-8 — شهيق 4 ثوانٍ، حبس 7، زفير 8</p>
+        {running && <p className="text-xs mt-1 font-bold md:text-sm" style={{ color: T.primary }}>دورات مكتملة: {cycles}</p>}
         <button
           onClick={() => { setRunning((r) => !r); setCycles(0); }}
-          className="mt-6 px-6 py-2.5 rounded-xl text-sm font-bold"
+          className="mt-6 px-6 py-2.5 rounded-xl text-sm font-bold md:px-10 md:py-3 md:text-base"
           style={{ background: running ? T.crisisSoft : T.accent, color: running ? T.crisis : "#fff" }}
         >
           {running ? "إيقاف" : "ابدأ التمرين"}
@@ -5560,9 +5589,9 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto" style={{ background: T.bg }}>
-      <div className="max-w-md mx-auto p-4 space-y-4">
+      <div className="max-w-md mx-auto p-4 space-y-4 md:max-w-2xl md:px-8 md:pt-6">
         <div className="flex items-center gap-2">
-          <button onClick={onClose} className="p-1.5 rounded-full" style={{ background: T.surfaceAlt }}>
+          <button onClick={onClose} className="p-1.5 rounded-full md:w-11 md:h-11 md:flex md:items-center md:justify-center" style={{ background: T.surfaceAlt }}>
             <ChevronLeft size={16} color={T.muted} />
           </button>
           <h2 className="text-base font-extrabold" style={{ color: T.ink }}>الملف الشخصي والإعدادات</h2>
@@ -5595,7 +5624,7 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
               <span className="text-[11px] px-2.5 py-1 rounded-full" style={{ background: T.surfaceAlt, color: T.muted }}>
                 {profile?.gender === "male" ? "ذكر" : profile?.gender === "female" ? "أنثى" : "الجنس غير محدد"}
               </span>
-              <button onClick={() => setEditing(true)} aria-label="تعديل الملف الشخصي" className="p-1.5 rounded-full" style={{ background: T.surfaceAlt }}>
+              <button onClick={() => setEditing(true)} aria-label="تعديل الملف الشخصي" className="p-1.5 rounded-full md:w-11 md:h-11 md:flex md:items-center md:justify-center" style={{ background: T.surfaceAlt }}>
                 <Pencil size={12} color={T.primary} />
               </button>
             </div>
@@ -5777,7 +5806,7 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
           ) : (
             <div>
               <p className="text-xs leading-6 mb-3" style={{ color: T.muted }}>ما عندك اشتراك نشط حالياً.</p>
-              <button onClick={onManageSubscription} className="w-full py-2.5 rounded-lg text-xs font-bold" style={{ background: T.accent, color: "#fff" }}>
+              <button onClick={onManageSubscription} className="w-full py-2.5 rounded-lg text-xs font-bold md:min-h-[44px]" style={{ background: T.accent, color: "#fff" }}>
                 اشترك الآن
               </button>
             </div>
@@ -5843,7 +5872,7 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
           {pinEnabled ? (
             <div className="flex items-center justify-between">
               <span className="text-xs" style={{ color: T.muted }}>مفعّل حالياً</span>
-              <button onClick={onDisablePin} className="text-xs font-bold px-3 py-1.5 rounded-lg" style={{ background: T.crisisSoft, color: T.crisis }}>تعطيل</button>
+              <button onClick={onDisablePin} className="text-xs font-bold px-3 py-1.5 rounded-lg md:min-h-[44px]" style={{ background: T.crisisSoft, color: T.crisis }}>تعطيل</button>
             </div>
           ) : (
             <div className="flex gap-2">
@@ -5851,12 +5880,12 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
                 value={newPin}
                 onChange={(e) => setNewPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
                 placeholder="4 أرقام"
-                className="flex-1 text-sm p-2.5 rounded-lg outline-none text-center tracking-widest"
+                className="flex-1 text-sm p-2.5 rounded-lg outline-none text-center tracking-widest md:min-h-[44px]"
                 style={{ background: T.surfaceAlt, color: T.ink }}
               />
               <button
                 onClick={() => { if (newPin.length === 4) { onSetPin(newPin); setNewPin(""); } }}
-                className="px-4 rounded-lg text-xs font-bold"
+                className="px-4 rounded-lg text-xs font-bold md:min-h-[44px]"
                 style={{ background: T.accent, color: "#fff" }}
               >
                 تفعيل
@@ -5874,7 +5903,7 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
           </div>
           <button
             onClick={onToggleReminders}
-            className="w-11 h-6 rounded-full relative transition"
+            className="w-11 h-6 rounded-full relative transition md:before:content-[''] md:before:absolute md:before:-inset-y-2.5 md:before:inset-x-0"
             style={{ background: remindersOn ? T.primary : T.surfaceAlt }}
           >
             <span className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all" style={{ right: remindersOn ? 2 : 26 }} />
@@ -6080,10 +6109,10 @@ function FloatingWhatsApp({ info }) {
   if (!info?.enabled || !info?.url) return null;
   return (
     <div
-      className="fixed left-0 right-0 max-w-md mx-auto pointer-events-none z-30"
+      className="fixed left-0 right-0 max-w-md mx-auto pointer-events-none z-30 md:max-w-3xl lg:max-w-4xl xl:max-w-5xl"
       style={{ bottom: "calc(68px + env(safe-area-inset-bottom, 0px) + 12px)" }}
     >
-      <div className="flex justify-start px-4">
+      <div className="flex justify-start px-4 md:px-8">
         <a
           href={info.url}
           target="_blank"
@@ -6296,7 +6325,7 @@ function ToolsHubScreen({ onNavigate }) {
         <h2 className="text-lg font-extrabold" style={{ color: T.ink }}>الأدوات</h2>
         <p className="text-xs mt-1 leading-6" style={{ color: T.muted }}>اختر حسب اللي تحتاجه الحين.</p>
       </div>
-      <div className="space-y-3">
+      <div className="space-y-3 md:space-y-0 md:grid md:grid-cols-2 md:gap-3">
         {items.map((it) => {
           const Icon = it.icon;
           return (
@@ -6332,7 +6361,7 @@ function AccountHubScreen({ onNavigate }) {
         <h2 className="text-lg font-extrabold" style={{ color: T.ink }}>حسابي</h2>
         <p className="text-xs mt-1 leading-6" style={{ color: T.muted }}>الخصوصية، المختص، والدعم — كل شي يخص حسابك من مكان وحد.</p>
       </div>
-      <div className="space-y-3">
+      <div className="space-y-3 md:space-y-0 md:grid md:grid-cols-2 md:gap-3">
         {items.map((it) => {
           const Icon = it.icon;
           return (
@@ -10497,7 +10526,7 @@ function NotebooksHubScreen({ templates, entries, onOpenFreeWriting, onOpenTempl
         </div>
         <div className="flex items-center gap-2 p-2.5 rounded-xl mb-3" style={{ background: T.surfaceAlt }}>
           <Search size={14} color={T.muted} />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث بالاسم..." className="flex-1 bg-transparent text-sm outline-none" style={{ color: T.ink }} />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث بالاسم..." className="flex-1 bg-transparent text-sm outline-none md:min-h-[44px]" style={{ color: T.ink }} />
         </div>
 
         {filtered.length === 0 ? (
@@ -10589,7 +10618,7 @@ export default function App() {
     (async () => {
       const t = loadTokens();
       if (!t || !t.accessToken) { if (alive) setRestoringSession(false); return; }
-      const r = await api("/api/auth/me", { auth: true });
+      const r = await withFirstLoadRetry(() => api("/api/auth/me", { auth: true }));
       if (!alive) return;
       if (r.ok && r.data.user) {
         const u = r.data.user;
@@ -12334,12 +12363,12 @@ export default function App() {
       {pin && locked ? (
         <PinLockScreen pin={pin} onUnlock={() => setLocked(false)} onCrisisSignal={() => sendCrisisSignal("manual_button")} />
       ) : (
-        <div dir="rtl" style={{ fontFamily: FONT, background: T.bg, minHeight: "100%" }} className="w-full">
-          <div className="max-w-md mx-auto p-4">
+        <div dir="rtl" style={{ fontFamily: FONT, background: T.bg, minHeight: "100%" }} className="w-full md:!min-h-screen">
+          <div className="max-w-md mx-auto p-4 md:max-w-3xl lg:max-w-4xl xl:max-w-5xl md:px-8 md:pt-6">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 {["tools", "path", "account"].includes(tab) && moreScreen ? (
-                  <button onClick={() => setMoreScreen(null)} className="p-1.5 rounded-full" style={{ background: T.surfaceAlt }}>
+                  <button onClick={() => setMoreScreen(null)} className="p-1.5 rounded-full md:w-11 md:h-11 md:flex md:items-center md:justify-center" style={{ background: T.surfaceAlt }}>
                     <ChevronLeft size={16} color={T.muted} />
                   </button>
                 ) : (
@@ -12352,28 +12381,28 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={openCrisis}
-                  className="flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-full"
+                  className="flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-full md:text-sm md:px-4 md:min-h-[44px]"
                   style={{ background: T.crisisSoft, color: T.crisis }}
                 >
                   <AlertTriangle size={13} /> أحتاج مساعدة عاجلة
                 </button>
                 {pin && (
-                  <button onClick={() => setLocked(true)} className="p-1.5 rounded-full" style={{ background: T.surfaceAlt }} aria-label="قفل الخصوصية">
+                  <button onClick={() => setLocked(true)} className="p-1.5 rounded-full md:w-11 md:h-11 md:flex md:items-center md:justify-center" style={{ background: T.surfaceAlt }} aria-label="قفل الخصوصية">
                     <KeyRound size={14} color={T.muted} />
                   </button>
                 )}
-                <button onClick={() => setNotificationsOpen(true)} className="p-1.5 rounded-full relative" style={{ background: T.surfaceAlt }} aria-label="التنبيهات">
+                <button onClick={() => setNotificationsOpen(true)} className="p-1.5 rounded-full relative md:w-11 md:h-11 md:flex md:items-center md:justify-center" style={{ background: T.surfaceAlt }} aria-label="التنبيهات">
                   <Bell size={14} color={T.muted} />
                   {notifications.some((n) => !n.read) && (
                     <span className="absolute -top-0.5 -left-0.5 w-2.5 h-2.5 rounded-full" style={{ background: T.crisis, border: `1.5px solid ${T.surfaceAlt}` }} />
                   )}
                 </button>
-                <button onClick={() => setDark((d) => !d)} className="p-1.5 rounded-full" style={{ background: T.surfaceAlt }}>
+                <button onClick={() => setDark((d) => !d)} className="p-1.5 rounded-full md:w-11 md:h-11 md:flex md:items-center md:justify-center" style={{ background: T.surfaceAlt }}>
                   {dark ? <Sun size={14} color={T.muted} /> : <Moon size={14} color={T.muted} />}
                 </button>
                 <button
                   onClick={() => (user ? setProfileOpen(true) : setAuthOpen(true))}
-                  className="w-7 h-7 rounded-full overflow-hidden flex items-center justify-center"
+                  className="w-7 h-7 rounded-full overflow-hidden flex items-center justify-center md:w-11 md:h-11"
                   style={{ background: T.surfaceAlt }}
                   aria-label={user ? "الملف الشخصي والإعدادات" : "تسجيل الدخول"}
                 >
@@ -12481,7 +12510,7 @@ export default function App() {
               <div data-testid="plus-promo" className="rounded-xl p-2.5 mb-4 flex items-center justify-between" style={{ background: T.accentSoft }}>
                 <button
                   onClick={() => setShowPaywall(true)}
-                  className="text-[11px] font-bold text-right"
+                  className="text-[11px] font-bold text-right md:min-h-[44px] md:text-xs"
                   style={{ color: T.primaryDark }}
                 >
                   تنفس+ يفتح لك سند بلا حدود وبوصلة أسبوعك — شوف الباقات
@@ -12579,7 +12608,7 @@ export default function App() {
           </div>
 
           <div
-            className="fixed bottom-0 left-0 right-0 max-w-md mx-auto p-2 flex gap-1"
+            className="fixed bottom-0 left-0 right-0 max-w-md mx-auto p-2 flex gap-1 md:max-w-3xl lg:max-w-4xl xl:max-w-5xl md:px-8"
             style={{ background: T.surface, borderTop: `1px solid ${T.surfaceAlt}` }}
           >
             {tabs.map((t) => {
@@ -12589,7 +12618,7 @@ export default function App() {
                 <button
                   key={t.id}
                   onClick={() => { setTab(t.id); setMoreScreen(null); }}
-                  className="flex-1 flex flex-col items-center gap-1 py-2 rounded-xl text-xs font-bold transition"
+                  className="flex-1 flex flex-col items-center gap-1 py-2 rounded-xl text-xs font-bold transition md:text-sm"
                   style={{ background: active ? T.primaryDark : "transparent", color: active ? "#fff" : T.primary }}
                 >
                   <Icon size={18} />
@@ -12641,7 +12670,7 @@ export default function App() {
             <div className="fixed inset-0 z-50 overflow-y-auto" style={{ background: T.bg }}>
               <button
                 onClick={() => setAuthOpen(false)}
-                className="absolute top-4 left-4 z-10 p-2 rounded-full"
+                className="absolute top-4 left-4 z-10 p-2 rounded-full md:w-11 md:h-11 md:flex md:items-center md:justify-center"
                 style={{ background: T.surfaceAlt }}
                 aria-label="إغلاق"
               >
