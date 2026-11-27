@@ -2530,7 +2530,7 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
   };
 
   return (
-    <div className="flex flex-col" style={{ height: "70vh" }}>
+    <div className="flex flex-col md:max-w-2xl md:mx-auto md:w-full" style={{ height: "70vh" }}>
       <div className="flex-1 overflow-y-auto space-y-1 pb-3 pr-1">
         {messages.map((m, i) => (
           <div key={i} className={`flex flex-col ${m.role === "user" ? "items-start" : "items-end"} mb-2`}>
