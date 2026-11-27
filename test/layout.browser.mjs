@@ -240,6 +240,7 @@ async function layers(dist, out, set = "phone", padFrom) {
     const overlay = ["login", "register", "profile"].includes(screen);
     const vp = overlay ? { ...vp0, height: 2400 } : vp0;
     const key = `${vp0.id}--${mode}--${theme}--${screen}`;
+    if (process.env.LAYERS_ONLY && !new RegExp(process.env.LAYERS_ONLY).test(key)) continue;
     const { ctx, page } = await newPage(browser, vp, mode, !(screen === "login" || screen === "register"));
     try {
       await page.goto(APP); await settle(page, 1800);
@@ -252,9 +253,13 @@ async function layers(dist, out, set = "phone", padFrom) {
       const pad = padMeta ? padMeta[key] : null;
       if (pad && screen === "profile") {
         await page.evaluate(() => {
-          const card = [...document.querySelectorAll(".fixed.inset-0 *")].find((el) => el.textContent.includes("sara@example.test") && el.nextElementSibling && el.parentElement.children.length > 3 && el.nextElementSibling.textContent.includes("الاشتراك"));
+          // قائمة بطاقات الملف: أعمق عنصر فيه أكثر من ثلاثة أبناء، أحدهم بطاقة الاسم والبريد، وفيه «تسجيل الخروج».
+          // (في وضع المتجر لا بطاقة «الاشتراك» بعدها، فالمرساة بطاقة الاسم نفسها.)
+          const lists = [...document.querySelectorAll(".fixed.inset-0 *")].filter((el) => el.children.length > 3 && el.textContent.includes("تسجيل الخروج") && [...el.children].some((c) => c.textContent.includes("sara@example.test")));
+          const list = lists[lists.length - 1];
+          const card = [...list.children].find((c) => c.textContent.includes("sara@example.test"));
           const sp = document.createElement("div"); sp.style.height = "52px"; sp.setAttribute("data-control-spacer", "1");
-          card.parentElement.insertBefore(sp, card.nextElementSibling);
+          list.insertBefore(sp, card.nextElementSibling);
         });
         await settle(page, 200);
       }
@@ -432,10 +437,16 @@ async function headerAudit(dist) {
   const browser = await chromium.launch();
   let bad = 0, cases = 0;
   const rows = [];
-  for (const vp of [...SETS.phone, ...SETS.tablet]) for (const mode of Object.keys(MODES)) for (const signedIn of [true, false]) for (const theme of THEMES) {
+  for (const vp of [...SETS.phone, ...SETS.tablet]) for (const mode of Object.keys(MODES)) for (const [signedIn, withPin] of [[true, false], [true, true], [false, false]]) for (const theme of THEMES) {
     const { ctx, page } = await newPage(browser, vp, mode, signedIn);
     await page.goto(APP); await settle(page, 1500);
     if (theme === "dark") { await page.locator("button:has(svg.lucide-moon)").first().click(); await settle(page, 300); }
+    if (withPin) {
+      // ملحق ORD-0022: قفل الـPIN مفعّل ← زرّ قفل خامس في الهيدر
+      await page.locator('button[aria-label="الملف الشخصي والإعدادات"]').click(); await settle(page, 400);
+      await page.getByPlaceholder("4 أرقام").fill("1234"); await page.getByRole("button", { name: "تفعيل" }).click(); await settle(page, 300);
+      await page.locator(".fixed.inset-0.z-50 button").first().click(); await settle(page, 400);
+    }
     const m = await page.evaluate(() => {
       const row = document.querySelector('button[aria-label="التنبيهات"]').closest(".justify-between");
       const vw = innerWidth;
@@ -453,7 +464,13 @@ async function headerAudit(dist) {
       }
       const brand = row.firstElementChild.getBoundingClientRect();
       const r = row.getBoundingClientRect();
-      return { btns, overlaps, rowW: +r.width.toFixed(1), scrollW: row.scrollWidth, docOverflow: document.documentElement.scrollWidth > vw, brandW: +brand.width.toFixed(1), rowH: +r.height.toFixed(1) };
+      // محتوى الشعار والاسم نفسه (لا صندوقه المنكمش): أقصى يسار ما يُرسم منه، ومسافته عن أقرب زرّ
+      const parts = [...row.firstElementChild.querySelectorAll("img, span")].map((el) => el.getBoundingClientRect()).filter((x) => x.width > 0);
+      const contentLeft = Math.min(...parts.map((x) => x.left)), contentRight = Math.max(...parts.map((x) => x.right));
+      const btnsRight = Math.max(...btns.map((b) => b.x + b.w));
+      const nameEl = [...row.firstElementChild.querySelectorAll("span")].find((el) => !el.querySelector("span, img") && el.textContent.includes("تنفس"));
+      return { btns, overlaps, rowW: +r.width.toFixed(1), scrollW: row.scrollWidth, docOverflow: document.documentElement.scrollWidth > vw, brandW: +brand.width.toFixed(1), rowH: +r.height.toFixed(1),
+        brandContent: +(contentRight - contentLeft).toFixed(1), freeGap: +(contentLeft - btnsRight).toFixed(1), nameShown: !!nameEl && nameEl.getBoundingClientRect().width > 0, btnCount: btns.length };
     });
     const small = m.btns.filter((b) => b.w < 44 || b.h < 44 || !b.hit);
     const crisis = m.btns.find((b) => b.label === "أحتاج مساعدة عاجلة");
@@ -465,10 +482,11 @@ async function headerAudit(dist) {
       if (step1) { await page.getByText("نعم، أحتاج مساعدة فورية", { exact: true }).first().click(); await settle(page, 400); }
       reached = step1 > 0 && await page.evaluate(() => { const d = document.querySelector(".fixed.inset-0.z-50"); return !!d && /(937|911|920033360|997)/.test(d.textContent); });
     }
-    const ok = small.length === 0 && m.overlaps.length === 0 && m.scrollW <= Math.ceil(m.rowW) && !m.docOverflow && crisis && crisis.title === "أحتاج مساعدة عاجلة" && (signedIn || reached);
+    const ok = small.length === 0 && m.overlaps.length === 0 && m.scrollW <= Math.ceil(m.rowW) && !m.docOverflow && m.freeGap >= 0 && m.btnCount === (withPin ? 5 : 4)
+      && m.nameShown === !(withPin && vp.width < 430) && crisis && crisis.title === "أحتاج مساعدة عاجلة" && (signedIn || reached);
     cases++; if (!ok) bad++;
-    rows.push({ vp: vp.id, mode, signedIn, theme, ...m, small: small.map((b) => b.label), reachedCrisisSignedOut: reached, ok });
-    console.log(`${ok ? "OK  " : "FAIL"} ${vp.id.padEnd(26)} ${mode.padEnd(5)} ${signedIn ? "in " : "out"} ${theme.padEnd(5)} row ${m.rowW}/${m.scrollW} h${m.rowH} brand ${m.brandW}  buttons ${m.btns.map((b) => `${b.w}×${b.h}${b.hit ? "" : "!"}`).join(" ")}${small.length ? "  SMALL " + small.map((b) => b.label).join(",") : ""}${m.overlaps.length ? "  OVERLAP " + m.overlaps.join(",") : ""}${reached === null ? "" : reached ? "  crisis✓" : "  crisis✗"}`);
+    rows.push({ vp: vp.id, width: vp.width, mode, signedIn, withPin, theme, ...m, small: small.map((b) => b.label), reachedCrisisSignedOut: reached, ok });
+    console.log(`${ok ? "OK  " : "FAIL"} ${vp.id.padEnd(26)} ${mode.padEnd(5)} ${signedIn ? "in " : "out"}${withPin ? "+pin" : "    "} ${theme.padEnd(5)} row ${m.rowW}/${m.scrollW} h${m.rowH} brand ${m.brandContent}${m.nameShown ? "" : "(logo only)"} gap ${m.freeGap}  buttons ${m.btns.map((b) => `${b.w}×${b.h}${b.hit ? "" : "!"}`).join(" ")}${small.length ? "  SMALL " + small.map((b) => b.label).join(",") : ""}${m.overlaps.length ? "  OVERLAP " + m.overlaps.join(",") : ""}${reached === null ? "" : reached ? "  crisis✓" : "  crisis✗"}`);
     await ctx.close();
   }
   await browser.close(); server.close();
