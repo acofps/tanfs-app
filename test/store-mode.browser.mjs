@@ -89,6 +89,12 @@ const weekOfLogs = (end) => Array.from({ length: 7 }, (_, i) => {
   const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   return { id: `log${i}`, logged_on: day, created_at: d.toISOString(), mood: 6, sleep: 5, energy: 6, note: "", tags: [] };
 });
+const LEGAL_SAMPLE = {
+  privacy_text: "## من نحن\n\nهذا نصّ سياسة خصوصية للاختبار، طويل بما يكفي ليُعرض كاملاً.\n\n- بند أول\n- بند ثانٍ",
+  privacy_text_updated_at: "2026-11-20T09:00:00.000Z",
+  terms_text: "## القبول\n\nهذا نصّ شروط استخدام للاختبار، طويل بما يكفي ليُعرض كاملاً.\n\n- بند أول",
+  terms_text_updated_at: "2026-11-21T09:00:00.000Z",
+};
 const INVOICES = { invoices: [{ id: "inv1", invoice_number: "INV-2026-0001", created_at: new Date(T0).toISOString(), plan_name: "شهري", amount_sar: 29, currency: "SAR", status: "paid", has_pdf: true }] };
 
 async function newSession(browser, mode, account, calls) {
@@ -111,6 +117,8 @@ async function newSession(browser, mode, account, calls) {
       case "/api/payments/create-invoice": return json(200, { checkoutUrl: GATEWAY });
       case "/api/chat": return json(402, { error: "plus_required" });
       case "/api/me/account/delete": return json(200, { ok: true });
+      /* KANAF-ORD-0023 ملحق: نصّا الخصوصية والشروط من المصدر الواحد — نصّ اختبار محايد (المحتوى الحقيقي يُقاس منفصلاً). */
+      case "/api/public/legal": return json(200, LEGAL_SAMPLE);
       default: return json(200, {});
     }
   });
@@ -146,6 +154,22 @@ async function probe(browser, mode) {
   const seen = {};              // دليل كل موضع
   const errors = [];
   const shot = async (page, name) => { screens[name] = await text(page); await page.screenshot({ path: path.join(OUT, `${mode.id}--${name}.png`) }); };
+
+  /* SL: الشاشتان القانونيتان بلا حساب (مراجع المتجر) — KANAF-ORD-0023 ملحق §2.7 */
+  {
+    const s = await newSession(browser, mode, { signedIn: false }, calls);
+    const p = s.page;
+    await p.goto(APP); await p.waitForTimeout(2500);
+    await p.locator('button[aria-label="تسجيل الدخول"]').first().click(); await p.waitForTimeout(600);
+    await p.getByRole("button", { name: "سياسة الخصوصية", exact: true }).first().click(); await p.waitForTimeout(900);
+    seen.L1_privacy_state = await p.locator("[data-legal]").getAttribute("data-legal-state").catch(() => null);
+    await shot(p, "legal-privacy");
+    await p.getByRole("button", { name: "رجوع", exact: true }).first().click(); await p.waitForTimeout(500);
+    await p.getByRole("button", { name: "شروط الاستخدام", exact: true }).first().click(); await p.waitForTimeout(900);
+    seen.L1_terms_state = await p.locator("[data-legal]").getAttribute("data-legal-state").catch(() => null);
+    await shot(p, "legal-terms");
+    errors.push(...s.errors); await s.ctx.close();
+  }
 
   /* S2: مستخدم مسجّل في تجربته، بلا اشتراك */
   {
@@ -295,6 +319,10 @@ for (const mode of MODES) {
     check("F3 لا طلب شراء ولا انتقال إلى البوابة", bad.length === 0, bad.map((c) => `${c.method} ${c.url}`).join(" · "));
     check("F4 حذف الحساب", v.F4_delete_request);
   }
+  /* KANAF-ORD-0023 ملحق §4: الشاشتان تُفتحان (ومنها وضع المتجر)، ولا سعر ولا دعوة شراء فيهما. */
+  check("L1 شاشتا الخصوصية والشروط تُفتحان بلا حساب وتعرضان النصّ", v.L1_privacy_state === "text" && v.L1_terms_state === "text", `${v.L1_privacy_state}/${v.L1_terms_state}`);
+  const legalBad = ["legal-privacy", "legal-terms"].filter((n) => PURCHASE_WORDS.test(r.screens[n] || "")).map((n) => `${n}: «${r.screens[n].match(PURCHASE_WORDS)[0]}»`);
+  check("L2 لا سعر ولا دعوة شراء في الشاشتين", legalBad.length === 0 && !!r.screens["legal-privacy"], legalBad.join(" · "));
   check("لا أخطاء صفحة", r.errors.length === 0, r.errors.join(" · "));
   report.push({ mode: mode.id, expect: mode.expect, checks, seen: v, screens: Object.keys(r.screens) });
   fs.writeFileSync(path.join(OUT, `${mode.id}--screens.json`), JSON.stringify(r.screens, null, 1));

@@ -2909,8 +2909,8 @@ function AuthScreen({ onAuth }) {
     return (
       <div dir="rtl" style={{ fontFamily: FONT, background: T.bg, minHeight: "100vh" }} className="p-4">
         <style>{`@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');`}</style>
-        <div className="max-w-md mx-auto">
-          <PrivacyPolicyScreen onBack={() => setShowPolicy(false)} />
+        <div className="max-w-md mx-auto md:max-w-2xl">
+          <LegalScreen kind={showPolicy} onBack={() => setShowPolicy(false)} />
         </div>
       </div>
     );
@@ -3176,7 +3176,7 @@ function AuthScreen({ onAuth }) {
                 <span className="text-[11px] leading-5" style={{ color: T.ink }}>
                   أوافق على{" "}
                   <span
-                    onClick={(e) => { e.stopPropagation(); setShowPolicy(true); }}
+                    onClick={(e) => { e.stopPropagation(); setShowPolicy("privacy"); }}
                     className="underline font-bold"
                     style={{ color: T.primary }}
                   >
@@ -3233,9 +3233,16 @@ function AuthScreen({ onAuth }) {
             ولا نحن. تسجيل الدخول يبقى فعّالاً على هذا الجهاز حتى تسجّل الخروج.
           </p>
 
-          <button onClick={() => setShowPolicy(true)} className="w-full text-center text-[11px] font-bold mt-3 underline md:min-h-[44px] md:text-xs" style={{ color: T.primary }}>
-            سياسة الخصوصية
-          </button>
+          {/* KANAF-ORD-0023 ملحق §2.4: الشاشتان داخل التطبيق من المصدر نفسه، في بطاقتي الدخول والتسجيل. */}
+          <div className="flex items-center justify-center gap-1 mt-3" data-legal-links>
+            <button onClick={() => setShowPolicy("privacy")} className="min-h-[44px] px-3 text-center text-[11px] font-bold underline md:text-xs" style={{ color: T.primary }}>
+              سياسة الخصوصية
+            </button>
+            <span aria-hidden="true" className="text-[11px]" style={{ color: T.muted }}>·</span>
+            <button onClick={() => setShowPolicy("terms")} className="min-h-[44px] px-3 text-center text-[11px] font-bold underline md:text-xs" style={{ color: T.primary }}>
+              شروط الاستخدام
+            </button>
+          </div>
 
           {/* زر «دخول الإدارة» حُذف مع اللوحة الوهمية — اللوحة
               الحقيقية على kanaf-server.onrender.com بمصادقة خادم
@@ -5318,112 +5325,163 @@ ${screenings.length ? screenings.map((s) => `- ${INSTRUMENTS.find((i) => i.k ===
    Privacy & settings — PIN lock (demo), reminders (best-effort),
    export data, delete account
 --------------------------------------------------------- */
-/* ---------------------------------------------------------
-   Privacy Policy — full text. NOTE: this is a strong draft
-   covering standard clauses for a mental-health data app, but
-   it is not a substitute for review by a licensed attorney
-   before publishing, especially given sensitive health-data
-   regulations (e.g. Saudi PDPL, GDPR if you have EU users).
-   Replace bracketed placeholders before going live.
---------------------------------------------------------- */
-const PRIVACY_POLICY_SECTIONS = [
-  {
-    title: "1. مقدمة",
-    body: `تخص سياسة الخصوصية هذه تطبيق "تنفس" ("التطبيق"، "نحن")، وتوضح كيف نجمع بياناتك ونستخدمها ونحميها. بياناتك النفسية والصحية أمانة، ونتعامل معها بأعلى درجات الحذر والشفافية. باستخدامك التطبيق فأنت توافق على الشروط الموضحة أدناه.`,
-  },
-  {
-    title: "2. البيانات اللي نجمعها",
-    body: `- بيانات الحساب: الاسم والبريد الإلكتروني.
-- بيانات المتابعة اليومية: تقييماتك للمزاج والنوم والطاقة، والملاحظات والوسوم اللي تضيفها.
-- نتائج الاستبيانات: درجات ونتائج مقاييس الفرز اللي تجاوب عليها.
-- محتوى المحادثة مع "سند": الرسائل اللي ترسلها وتستقبلها.
-- مدخلات اليوميات: نصوص الكتابة الحرة أو الامتنان.
-- بيانات فنية محدودة: نوع الجهاز والمتصفح لأغراض تشغيل التطبيق وإصلاح الأعطال فقط.
-نجمع فقط ما هو ضروري لتقديم الخدمة، ولا نجمع بيانات موقعك الجغرافي أو جهات اتصالك أو صورك.`,
-  },
-  {
-    title: "3. كيف نستخدم بياناتك",
-    body: `نستخدم بياناتك حصراً للأغراض التالية: تخصيص خططك ومحادثاتك، حساب نتائج الاستبيانات، إظهار تقدمك عبر الوقت، وتحسين استقرار التطبيق وأدائه. لا نستخدم درجاتك أو حالتك النفسية أو أي من بياناتك الصحية لبناء ملف تعريف إعلاني أو لأي غرض تسويقي، حتى لو وافقت على ذلك — هذا استبعاد كامل مو مشروط بموافقة إضافية.`,
-  },
-  {
-    title: "4. الموافقات المنفصلة وسحبها",
-    body: `عند التسجيل، نطلب منك موافقتين منفصلتين ومستقلتين — مو موافقة واحدة شاملة:
-(أ) موافقة على معالجة بيانات متابعتك اليومية ونتائج استبياناتك.
-(ب) موافقة على إرسال محتوى محادثاتك مع "سند" وبيانات خطتك لمزوّد الذكاء الاصطناعي لمعالجتها.
-تقدر تسحب أي من الموافقتين وقت ما تحب من صفحة "الملف الشخصي والإعدادات"، وتتوقف الميزة المرتبطة بها فوراً (زي المتابعة اليومية أو محادثة سند)، بدون ما يؤثر ذلك على باقي حسابك.`,
-  },
-  {
-    title: "5. التزامنا الأساسي: بياناتك ملكك وحدك",
-    body: `نلتزم التزاماً كاملاً وصريحاً بما يلي:
-- لا نبيع بياناتك الشخصية أو الصحية لأي طرف ثالث، تحت أي ظرف، ولا نقايضها بمقابل مادي أو غير مادي.
-- لا نشارك بياناتك مع شركات إعلانات أو جهات تسويقية.
-- لا نسمح لأي جهة خارجية بالوصول لبياناتك لأغراضها الخاصة.
-- بياناتك مرتبطة بحسابك فقط، ولا يطّلع عليها موظفونا إلا في أضيق الحدود الضرورية لإصلاح عطل تقني، وبموجب اتفاقيات سرية صارمة.`,
-  },
-  {
-    title: "6. مزوّدو الخدمة التقنيون (معالجات ضرورية للتشغيل)",
-    body: `لتشغيل بعض ميزات التطبيق، نستعين بمزوّدي خدمة تقنيين موثوقين يعملون بصفتهم "معالج بيانات" وليس "مالك بيانات" — أي إنهم يعالجون بياناتك فقط لتنفيذ الطلب الفني ولا يحق لهم استخدامها لأي غرض آخر أو الاحتفاظ بها بعد إتمام الغرض:
-- مزوّد نموذج الذكاء الاصطناعي: لمعالجة رسائل المحادثة مع "سند" وتوليد الخطط — مرتبط بموافقتك المنفصلة في البند 4.
-- مزوّد خدمة البريد الإلكتروني: لإرسال أكواد التحقق والرسائل الإدارية.
-هذا الإفصاح الشفاف ليس "مشاركة بيانات" بالمعنى التجاري — هو ضرورة تقنية بحتة لتشغيل الخدمة، وجميع هؤلاء المزوّدين ملزمون تعاقدياً بمعايير حماية بيانات صارمة.`,
-  },
-  {
-    title: "7. الاستثناء الأمني والقانوني الضيّق",
-    body: `في حالتين محدودتين جداً فقط، قد نُضطر للإفصاح عن الحد الأدنى الضروري من المعلومات:
-(أ) وجود خطر وشيك وحقيقي على حياتك أو حياة شخص آخر، حيث قد نتواصل مع جهات الطوارئ المختصة لحمايتك.
-(ب) إذا طُلب منا ذلك بأمر قضائي رسمي وملزم صادر عن جهة مختصة.
-باستثناء هاتين الحالتين، لا نفصح عن بياناتك لأي جهة حكومية أو خاصة مهما كان السبب.`,
-  },
-  {
-    title: "8. حماية البيانات الحساسة",
-    body: `بياناتك النفسية والصحية تُصنَّف "بيانات حساسة" بموجب أنظمة حماية البيانات، وتحظى بمستوى حماية إضافي: تشفير أثناء النقل والتخزين، صلاحيات وصول محدودة جداً، وفصل تقني بين بياناتك وأي بيانات تعريفية غير ضرورية.`,
-  },
-  {
-    title: "9. أمان البيانات",
-    body: `نطبّق إجراءات أمنية تقنية وتنظيمية معقولة لحماية بياناتك من الوصول غير المصرح به أو التسريب أو التلاعب، تشمل التشفير، المراجعة الدورية، وتقييد الوصول الداخلي. مع ذلك، لا توجد وسيلة نقل أو تخزين إلكتروني آمنة بنسبة 100%، ونعمل باستمرار على تحسين إجراءاتنا.`,
-  },
-  {
-    title: "10. مدة الاحتفاظ بالبيانات",
-    body: `نحتفظ ببياناتك طالما حسابك نشط ولتقديم الخدمة لك. عند حذف حسابك، تُحذف بياناتك الشخصية (المتابعة، الاستبيانات، المحادثات، اليوميات، والنسخ الاحتياطية المرتبطة بها) نهائياً من أنظمتنا خلال مدة أقصاها 30 يوماً، إلا ما يلزم الاحتفاظ به لفترة أطول لأغراض قانونية محددة (مثل سجلات الفوترة).`,
-  },
-  {
-    title: "11. خطة الاستجابة لحوادث أمن المعلومات",
-    body: `لدينا إجراءات داخلية لاكتشاف أي اختراق أو تسرب لبياناتك والاستجابة له. في حال وقوع حادث أمني يؤثر على بياناتك، نلتزم بإبلاغ الجهات المختصة خلال مدة لا تتجاوز 72 ساعة من اكتشاف الحادث وفق المعايير المعتمدة، ونُعلمك مباشرة إذا كان الحادث يمثل خطراً على خصوصيتك.`,
-  },
-  {
-    title: "12. حقوقك الكاملة تجاه بياناتك",
-    body: `يحق لك في أي وقت: الاطلاع على بياناتك، تصحيح أي معلومة غير دقيقة، تصدير نسخة كاملة من بياناتك، حذف حسابك وكل بياناتك نهائياً، وسحب أي من موافقتيك على المعالجة بشكل مستقل. تقدر تمارس هذي الحقوق مباشرة من صفحة "الملف الشخصي والإعدادات" داخل التطبيق، أو بالتواصل معنا من صفحة "تواصل معنا".`,
-  },
-  {
-    title: "13. خصوصية القُصّر",
-    body: `التطبيق مخصص للبالغين. لا نجمع عن قصد بيانات من أشخاص دون السن القانونية بدون موافقة ولي الأمر. إذا علمنا بوجود بيانات من قاصر بدون موافقة، سنحذفها فوراً.`,
-  },
-  {
-    title: "14. التعديلات على هذي السياسة",
-    body: `قد نحدّث هذي السياسة من وقت لآخر لتعكس تطوير الخدمة أو متطلبات نظامية جديدة. سنُعلمك بأي تغيير جوهري داخل التطبيق قبل سريانه.`,
-  },
-  {
-    title: "15. تواصل معنا",
-    body: `لأي استفسار أو طلب يخص بياناتك أو خصوصيتك، تقدر تتواصل معنا مباشرة من صفحة "تواصل معنا" داخل التطبيق.`,
-  },
-];
+/* ============================================================
+   سياسة الخصوصية وشروط الاستخدام — KANAF-ORD-0023 ملحق Rev 2
 
-function PrivacyPolicyScreen({ onBack }) {
+   مصدر واحد: النصّ تحفظه الإدارة في «واجهة الموقع» ويُقرأ من
+   GET /api/public/legal — النقطة نفسها التي تقرأ منها صفحتا
+   tanfs.net/privacy.html وterms.html. لا نسخة من النصّين في التطبيق
+   (كانت هنا نسخة ثالثة مدفونة فأُزيلت): الحالتان (ب) و(ج) رسالةٌ ورابط.
+
+   • الطلب «بسيط» بلا ترويسة مخصّصة (لا Content-Type ولا Authorization)
+     فلا يحتاج المتصفح طلباً تمهيدياً، والنقطة تردّ 405 على OPTIONS.
+     ولهذا لا يمرّ بـ api() (ترسل Content-Type دائماً).
+   • يُحفظ الردّ الناجح لمدة الجلسة (الذاكرة وsessionStorage)، ويحترم
+     المتصفح Cache-Control: max-age=300 فوق ذلك — النقطة خلف حدّ 120
+     طلباً في الدقيقة لكل عنوان، ومستخدمو الجوال يتشاركون العناوين.
+   • نوم الخادم يُعالج بإعادة المحاولة الصامتة القائمة (withFirstLoadRetry).
+   • العرض بقواعد صفحتي الموقع بالحرف: «## » عنوان فرعي، «- » بند،
+     سطر فارغ فقرة، وما عداه نصّ. وكل حرف نصٌّ في React (لا innerHTML)،
+     فـ<script> و<img onerror> يظهران حروفاً ولا يُنفَّذان.
+   • أقل من 40 حرفاً = «لم يُنشر بعد» (عتبة صفحتي الموقع نفسها).
+   ============================================================ */
+const LEGAL = {
+  privacy: { title: "سياسة الخصوصية", key: "privacy_text", site: "https://tanfs.net/privacy.html" },
+  terms: { title: "شروط الاستخدام", key: "terms_text", site: "https://tanfs.net/terms.html" },
+};
+const LEGAL_MIN_CHARS = 40;
+const LEGAL_CACHE_KEY = "tanfs.legal.v1";
+let legalMemo = null;          // الردّ الناجح لهذه الجلسة
+let legalInFlight = null;      // طلب واحد ولو فُتحت الشاشتان معاً
+
+async function publicGet(path, timeoutMs = 15000) {
+  const ctl = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(`${API_BASE}${path}`, { credentials: "omit", signal: ctl ? ctl.signal : undefined });
+    let data = null;
+    try { data = await res.json(); } catch {}
+    return { ok: res.ok, offline: false, status: res.status, data: data || {} };
+  } catch {
+    return ctl && ctl.signal.aborted
+      ? { ok: false, offline: false, timeout: true, status: 0, data: {} }
+      : { ok: false, offline: true, status: 0, data: {} };
+  } finally { clearTimeout(timer); }
+}
+
+function loadLegal({ force = false } = {}) {
+  if (!force && legalMemo) return Promise.resolve(legalMemo);
+  if (!force) {
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem(LEGAL_CACHE_KEY) || "null");
+      if (saved && typeof saved === "object") { legalMemo = saved; return Promise.resolve(saved); }
+    } catch {}
+  }
+  if (!legalInFlight) {
+    legalInFlight = withFirstLoadRetry(() => publicGet("/api/public/legal"))
+      .then((r) => {
+        if (!r.ok || !r.data || typeof r.data !== "object") return null;
+        legalMemo = r.data;
+        try { window.sessionStorage.setItem(LEGAL_CACHE_KEY, JSON.stringify(r.data)); } catch {}
+        return r.data;
+      })
+      .finally(() => { legalInFlight = null; });
+  }
+  return legalInFlight;
+}
+
+/** «## » عنوان، «- » بند، سطر فارغ فقرة — كصفحتي الموقع. نصّ React لا HTML. */
+function LegalText({ text }) {
   const T = useT();
+  const out = [];
+  let list = null;
+  const flush = () => { if (list) { out.push(<ul key={`u${out.length}`} className="list-disc pr-5 space-y-1">{list}</ul>); list = null; } };
+  String(text).replace(/\r\n?/g, "\n").split("\n\n").forEach((block) => {
+    block.split("\n").forEach((raw) => {
+      const line = raw.trim();
+      if (!line) return;
+      if (line.indexOf("## ") === 0) { flush(); out.push(<h2 key={`h${out.length}`} className="text-sm font-bold pt-2" style={{ color: T.ink }}>{line.slice(3)}</h2>); }
+      else if (line.indexOf("- ") === 0) { (list = list || []).push(<li key={`l${list ? list.length : 0}`}>{line.slice(2)}</li>); }
+      else { flush(); out.push(<p key={`p${out.length}`}>{line}</p>); }
+    });
+  });
+  flush();
+  return <div className="space-y-3 text-xs leading-7" style={{ color: T.muted }} data-legal-body>{out}</div>;
+}
+
+function LegalScreen({ kind = "privacy", onBack }) {
+  const T = useT();
+  const doc = LEGAL[kind] || LEGAL.privacy;
+  const [state, setState] = useState(() => (legalMemo ? { phase: "ready", data: legalMemo } : { phase: "loading" }));
+  const load = (force) => {
+    setState({ phase: "loading" });
+    loadLegal({ force }).then((data) => setState(data ? { phase: "ready", data } : { phase: "error" }));
+  };
+  useEffect(() => { if (state.phase === "loading") load(false); }, []);
+  useEffect(() => { try { window.scrollTo(0, 0); } catch {} }, []);
+
+  const text = state.phase === "ready" ? state.data[doc.key] : null;
+  const has = typeof text === "string" && text.trim().length >= LEGAL_MIN_CHARS;
+  const when = state.phase === "ready" ? state.data[`${doc.key}_updated_at`] : null;
+  let updated = "";
+  if (has && typeof when === "string" && when) {
+    try { updated = new Date(when).toLocaleDateString("ar-SA-u-nu-latn", { year: "numeric", month: "long", day: "numeric" }); } catch {}
+  }
+  const siteLink = (
+    <a href={doc.site} target="_blank" rel="noopener noreferrer" data-legal-site
+      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl text-xs font-bold underline"
+      style={{ color: T.primary, background: T.surfaceAlt }}>
+      افتح {doc.title} على موقع تنفس بحرية
+    </a>
+  );
+
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl p-4" style={{ background: T.primaryDark }}>
-        <p className="text-sm text-white leading-6">
-          خصوصيتك ثقة، ونتعامل معها كذلك. هذي سياستنا الكاملة بخصوص بياناتك.
-        </p>
-      </div>
-      {PRIVACY_POLICY_SECTIONS.map((s, i) => (
-        <div key={i} className="rounded-2xl p-4" style={{ background: T.surface }}>
-          <h3 className="text-sm font-bold mb-2" style={{ color: T.ink }}>{s.title}</h3>
-          <p className="text-xs leading-7 whitespace-pre-line" style={{ color: T.muted }}>{s.body}</p>
+    <div className="space-y-4" data-legal={kind} data-legal-state={state.phase === "ready" ? (has ? "text" : "empty") : state.phase}>
+      <div className="flex items-center gap-2">
+        <button onClick={onBack} aria-label="رجوع" className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full" style={{ background: T.surfaceAlt }}>
+          <ChevronLeft size={18} color={T.ink} />
+        </button>
+        <div className="min-w-0">
+          <h1 className="text-base font-extrabold" style={{ color: T.ink }}>{doc.title}</h1>
+          {updated && <p className="text-[11px] mt-0.5" style={{ color: T.muted }} data-legal-updated>آخر تحديث: {updated}</p>}
         </div>
-      ))}
-      <button onClick={onBack} className="w-full py-3 rounded-xl text-sm font-bold" style={{ background: T.surfaceAlt, color: T.ink }}>
+      </div>
+
+      {state.phase === "loading" && (
+        <div className="rounded-2xl p-8 flex flex-col items-center gap-3" style={{ background: T.surface }} role="status">
+          <Loader2 size={22} color={T.muted} className="animate-spin" />
+          <p className="text-xs" style={{ color: T.muted }}>جارٍ تحميل {doc.title}…</p>
+        </div>
+      )}
+
+      {state.phase === "ready" && has && (
+        <div className="rounded-2xl p-5" style={{ background: T.surface }}><LegalText text={text} /></div>
+      )}
+
+      {state.phase === "ready" && !has && (
+        <div className="rounded-2xl p-5 space-y-3 text-center" style={{ background: T.surface }} role="status">
+          <Info size={22} color={T.muted} className="mx-auto" />
+          <p className="text-sm font-bold" style={{ color: T.ink }}>لم يُنشر نصّ {doc.title} في التطبيق بعد.</p>
+          <p className="text-xs leading-6" style={{ color: T.muted }}>النسخة الرسمية منشورة على موقعنا:</p>
+          {siteLink}
+        </div>
+      )}
+
+      {state.phase === "error" && (
+        <div className="rounded-2xl p-5 space-y-3 text-center" style={{ background: T.surface }} role="alert">
+          <AlertTriangle size={22} color={T.crisis} className="mx-auto" />
+          <p className="text-sm font-bold" style={{ color: T.ink }}>تعذّر تحميل {doc.title} الآن.</p>
+          <p className="text-xs leading-6" style={{ color: T.muted }}>تأكد من اتصالك ثم أعد المحاولة، أو افتح النسخة الرسمية على الموقع.</p>
+          <div className="flex flex-wrap gap-2 justify-center">
+            <button onClick={() => load(true)} className="min-h-[44px] px-5 rounded-xl text-sm font-bold" style={{ background: T.primary, color: "#fff" }} data-legal-retry>
+              إعادة المحاولة
+            </button>
+            {siteLink}
+          </div>
+        </div>
+      )}
+
+      <button onClick={onBack} className="w-full min-h-[44px] py-3 rounded-xl text-sm font-bold" style={{ background: T.surfaceAlt, color: T.ink }}>
         رجوع
       </button>
     </div>
@@ -5552,8 +5610,8 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
   if (showPolicy) {
     return (
       <div className="fixed inset-0 z-50 overflow-y-auto" style={{ background: T.bg }}>
-        <div className="max-w-md mx-auto p-4">
-          <PrivacyPolicyScreen onBack={() => setShowPolicy(false)} />
+        <div className="max-w-md mx-auto p-4 md:max-w-2xl">
+          <LegalScreen kind={showPolicy} onBack={() => setShowPolicy(false)} />
         </div>
       </div>
     );
@@ -5951,8 +6009,13 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
 
         {/* Policy, delete, logout */}
         <div className="rounded-2xl p-5 space-y-2" style={{ background: T.surface }}>
-          <button onClick={() => setShowPolicy(true)} className="w-full flex items-center justify-between p-3 rounded-xl" style={{ background: T.surfaceAlt }}>
+          <button onClick={() => setShowPolicy("privacy")} className="w-full flex items-center justify-between p-3 rounded-xl" style={{ background: T.surfaceAlt }}>
             <span className="text-sm" style={{ color: T.ink }}>سياسة الخصوصية</span>
+            <ChevronLeft size={16} color={T.muted} />
+          </button>
+          {/* KANAF-ORD-0023 ملحق §2.4: «شروط الاستخدام» كانت غائبة هنا — بجوار «سياسة الخصوصية». */}
+          <button onClick={() => setShowPolicy("terms")} className="w-full flex items-center justify-between p-3 rounded-xl" style={{ background: T.surfaceAlt }}>
+            <span className="text-sm" style={{ color: T.ink }}>شروط الاستخدام</span>
             <ChevronLeft size={16} color={T.muted} />
           </button>
           {/* تنزيل نسخة من بياناتي — KANAF-ORD-0001 R15-03 */}
