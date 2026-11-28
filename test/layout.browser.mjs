@@ -251,6 +251,9 @@ async function layers(dist, out, set = "phone", padFrom) {
          وفراغ 52px مكان صفّ المساعدة في الملف — فإن تطابق الجسم بكسلاً ببكسل ثبت أن ما بقي من فروق
          المقارنة الأولى تنعيم حواف سببه الإزاحة وحدها، لا تغيير في المحتوى. */
       const pad = padMeta ? padMeta[key] : null;
+      /* ضابط بتعديل DOM (KANAF-ORD-0023): LAYERS_EVAL نصّ JS يُنفَّذ في الصفحة بعد الوصول إلى الشاشة —
+         لرسم البناء القديم بتعديلات البناء الجديد نفسها، فيُقارَن به بكسلاً ببكسل. */
+      if (process.env.LAYERS_EVAL) { await page.evaluate(process.env.LAYERS_EVAL); await settle(page, 200); }
       if (pad && screen === "profile") {
         await page.evaluate(() => {
           // قائمة بطاقات الملف: أعمق عنصر فيه أكثر من ثلاثة أبناء، أحدهم بطاقة الاسم والبريد، وفيه «تسجيل الخروج».
