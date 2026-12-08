@@ -35,3 +35,5 @@ dist/assets/index-BAm5stYE.css  12.92 kB (gzip 3.48)
 ```
 
 الناتج هو ما رُفع على `app.tanfs.net` في 2026-11-20 (KANAF-REL-0002).
+(تاريخ: ذلك رفع يدوي متقادم. النشر اليوم آلي على Render من `main` —
+انظر «البناء والنشر» في `README-البناء.md`.)
