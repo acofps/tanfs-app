@@ -31,9 +31,13 @@ self.addEventListener("push", (event) => {
   const title = payload.title || "كنف";
   const options = {
     body: payload.body || "",
-    // الأيقونات من جذر الموقع — نفس ملفات الـPWA.
-    icon: "/icon-192.png",
-    badge: "/icon-192.png",
+    // KANAF-ORD-0026 ب-1: المسار الصحيح هو /icons/ — "/icon-192.png" لم يوجد قط، وعلى Render
+    // تعيد قاعدة إعادة الكتابة index.html مكانه، فيصل العامل صفحةً بدل صورة.
+    icon: "/icons/icon-192.png",
+    // الشارة يرسمها Android من قناة الشفافية وحدها (صورة ظلّية أحادية اللون). icon-192 خلفيته
+    // شفافة (71% من بكسلاته)، فتخرج منه صورة الشعار. أما icon-512-maskable وapple-touch-icon
+    // فمعتمان كلياً، فيخرج منهما مربع أبيض. و192 أصغر المتاح، والشارة تُعرض صغيرة.
+    badge: "/icons/icon-192.png",
     dir: "rtl",
     lang: "ar",
     // tag يمنع تكدّس إشعارات متطابقة على شاشة القفل: الإشعار الجديد
