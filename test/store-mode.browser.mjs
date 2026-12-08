@@ -104,7 +104,7 @@ async function newSession(browser, mode, account, calls) {
     const u = new URL(req.url());
     if (u.origin + "/" === APP) return route.continue();
     calls.push({ method: req.method(), url: u.origin + u.pathname, nav: req.isNavigationRequest() });
-    if (u.host !== "kanaf-server.onrender.com") return route.fulfill({ status: 204, body: "" });
+    if (u.host !== "api.tanfs.net") return route.fulfill({ status: 204, body: "" });
     const json = (status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
     switch (u.pathname) {
       case "/api/auth/me": return account.signedIn ? json(200, { user: USER }) : json(401, { error: "unauthorized" });

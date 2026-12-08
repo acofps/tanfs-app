@@ -21,6 +21,8 @@
 `API_BASE = https://kanaf-server.onrender.com` · `kanaf.auth.v1` ·
 `kanaf.catalog.v1` · `kanaf-notification` · مفاتيح المحتوى ·
 مراجع `KANAF-ORD-xxxx` في التعليقات.
+(وصف لحالة إعادة التسمية وقتها. ثم صار `API_BASE` هو
+`https://api.tanfs.net` في KANAF-ORD-0024.)
 وموضع واحد لكلمة «كنف» بقي عمداً: تعليق تاريخي يوثّق تسلسل التسمية.
 
 ## البناء
