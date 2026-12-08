@@ -95,13 +95,13 @@ const useT = () => useContext(ThemeContext);
 
 const FONT = "'IBM Plex Sans Arabic','Tajawal','Segoe UI',Tahoma,Arial,sans-serif";
 
-// The real backend — email verification, payments, and (later) سند
-// chat all go through this. Update if the backend ever moves to a
-// different host.
-/* الافتراضي هو الإنتاج كما كان حرفياً. VITE_API_BASE يُضبط فقط لبناء
-   اختبار محلي (خادم على قاعدة معزولة) — KANAF-ORD-0001 G1. بناء الإنتاج
-   بلا هذا المتغير يعطي نفس العنوان السابق. */
-const API_BASE = (import.meta.env && import.meta.env.VITE_API_BASE) || "https://kanaf-server.onrender.com";
+// The real backend — email verification, payments, and سند chat all
+// go through this. Update if the backend ever moves to a different host.
+/* الافتراضي هو عنوان الإنتاج: api.tanfs.net (KANAF-ORD-0024،
+   KANAF-MIG-0001 — الخادم في Render فرانكفورت). بناء الإنتاج بأمره
+   المعتاد وبلا أي متغير بيئة ينادي هذا العنوان. VITE_API_BASE يُضبط
+   فقط لبناء اختبار محلي (خادم على قاعدة معزولة) — KANAF-ORD-0001 G1. */
+const API_BASE = (import.meta.env && import.meta.env.VITE_API_BASE) || "https://api.tanfs.net";
 
 /* ============================================================
    طبقة المصادقة — تحل محل الدخول الوهمي
@@ -114,8 +114,10 @@ const API_BASE = (import.meta.env && import.meta.env.VITE_API_BASE) || "https://
        يعرض «تأكد من اتصالك بالإنترنت» لكل أنواع الفشل.
 
    الرمز في ترويسة Authorization لا في كوكي: التطبيق على
-   app.kanaf.me والخادم على onrender.com — أصلان مختلفان، وكوكي
-   SameSite=Strict لا يُرسل عبر المواقع أبداً.
+   app.tanfs.net والخادم على api.tanfs.net — أصلان مختلفان، فنداء
+   الخادم نداء عبر الأصول (CORS) لا يحمل كوكي بلا credentials.
+   (حين اتُّخذ هذا القرار كان التطبيق على app.kanaf.me والخادم على
+   onrender.com، أي موقعين مختلفين أيضاً.)
    ============================================================ */
 const TOKENS_KEY = "kanaf.auth.v1";
 
@@ -2082,7 +2084,7 @@ function WeeklyPlanScreen({ logs, screenings, activePlan, onSetActivePlan, planH
   /* ------------------------------------------------------------
      كان هذا النداء يذهب إلى api.anthropic.com **مباشرة من
      المتصفح وبلا ترويسة مصادقة** — نمط يعمل داخل Claude Artifacts
-     وحدها. على app.kanaf.me يفشل دائماً، فبوصلة تنفس كانت معطّلة
+     وحدها. على app.kanaf.me (عنوان التطبيق آنذاك) يفشل دائماً، فبوصلة تنفس كانت معطّلة
      في الإنتاج بالكامل.
 
      المفتاح لم يكن مسرّباً (لا وجود له في الحزمة إطلاقاً)، فالإصلاح
@@ -2495,7 +2497,7 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
 
       /* نفس تحويل نداء الخطة: الخادم يحمل المفتاح ويطبّق موجّه
          النظام من جهته، فما عاد نداء المتصفح المباشر الذي كان
-         يفشل دائماً على app.kanaf.me — «سند» كان معطّلاً بالكامل
+         يفشل دائماً على app.kanaf.me (عنوان التطبيق آنذاك) — «سند» كان معطّلاً بالكامل
          في الإنتاج بسببه. */
       const r = await api("/api/chat", { method: "POST", body: { messages: apiMessages }, auth: true });
       if (!r.ok) {
@@ -3245,8 +3247,8 @@ function AuthScreen({ onAuth }) {
           </div>
 
           {/* زر «دخول الإدارة» حُذف مع اللوحة الوهمية — اللوحة
-              الحقيقية على kanaf-server.onrender.com بمصادقة خادم
-              وصلاحيات وسجل تدقيق. */}
+              الحقيقية يقدّمها الخادم نفسه (api.tanfs.net) بمصادقة
+              خادم وصلاحيات وسجل تدقيق. */}
         </div>
       </div>
     </div>
@@ -10668,7 +10670,8 @@ function NotebooksHubScreen({ templates, entries, onOpenFreeWriting, onOpenTempl
    ومعهما DEMO_ADMIN_USERS: خمسة مستخدمين مفبركين بأسماء وبريد
    ونصوص يوميات ونتائج PHQ-9 و GAD-7.
 
-   كل ذلك كان يُشحن في الحزمة المنشورة على app.kanaf.me — كلمة
+   كل ذلك كان يُشحن في الحزمة المنشورة على app.kanaf.me (عنوان
+   التطبيق آنذاك) — كلمة
    مرور إدارة مقروءة لأي شخص يفتح أدوات المطوّر، وواجهة تعرض
    «بيانات نفسية» ملفّقة لأشخاص لا وجود لهم.
 
@@ -10677,8 +10680,8 @@ function NotebooksHubScreen({ templates, entries, onOpenFreeWriting, onOpenTempl
    بيانات — لكنه سطح خادع لا مبرر لبقائه بعد وجود اللوحة الحقيقية
    على الخادم.
 
-   البديل الحقيقي: https://kanaf-server.onrender.com — مصادقة
-   خادم، وصلاحيات أربع، وسجل تدقيق، وبيانات فعلية.
+   البديل الحقيقي: لوحة الإدارة التي يقدّمها الخادم نفسه
+   (https://api.tanfs.net) — مصادقة خادم، وصلاحيات أربع، وسجل تدقيق، وبيانات فعلية.
    =========================================================== */
 
 /* ---------------------------------------------------------

@@ -54,7 +54,7 @@ async function run(browser, id, { catalogPlan, mePlan = () => 200, signedIn = fa
   await ctx.route("**/*", (route) => {
     const u = new URL(route.request().url());
     if (u.hostname === "127.0.0.1") return route.continue();
-    if (u.host !== "kanaf-server.onrender.com") return route.fulfill({ status: 204, body: "" });
+    if (u.host !== "api.tanfs.net") return route.fulfill({ status: 204, body: "" });
     const n = (counts[u.pathname] = (counts[u.pathname] || 0) + 1);
     const plan = u.pathname === "/api/content/catalog" ? catalogPlan(n) : u.pathname === "/api/auth/me" ? mePlan(n) : 200;
     if (u.pathname === "/api/content/catalog" || u.pathname === "/api/auth/me") log.push({ at: Date.now() - t0, path: u.pathname, n, plan });

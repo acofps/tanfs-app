@@ -79,7 +79,7 @@ async function newPage(browser, vp, mode, signedIn) {
       }
       return route.fulfill(fontCache.get(key));
     }
-    if (u.host !== "kanaf-server.onrender.com") return route.fulfill({ status: 204, body: "" });
+    if (u.host !== "api.tanfs.net") return route.fulfill({ status: 204, body: "" });
     const json = (status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
     switch (u.pathname) {
       case "/api/auth/me": return signedIn ? json(200, { user: USER }) : json(401, { error: "unauthorized" });
