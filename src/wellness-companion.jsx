@@ -1050,6 +1050,11 @@ function CrisisPanel({ onClose, onOpenBreathing, safetyPlan, supportCircle, onOp
                   </span>
                 </a>
               ))}
+              {/* KANAF-ORD-0026 B-5: سطر عام لمن هو خارج السعودية — بلا أرقام دول أخرى ولا قائمة دول.
+                  النص مقترح بانتظار اعتماد المالك. */}
+              <p data-testid="crisis-outside-sa" className="text-sm leading-7 font-semibold" style={{ color: T.ink }}>
+                الأرقام أعلاه داخل السعودية. إذا كنت خارجها، اتصل الآن برقم الطوارئ في بلدك.
+              </p>
               <div className="pt-2 mt-1" style={{ borderTop: `1px solid ${T.surfaceAlt}` }}>
                 <p className="text-[11px] mb-2" style={{ color: T.muted }}>خط استشارة صحية عامة، مو خدمة طوارئ مباشرة:</p>
                 <a
