@@ -25,10 +25,10 @@ self.addEventListener("push", (event) => {
   try {
     payload = event.data ? event.data.json() : {};
   } catch {
-    payload = { title: "كنف", body: event.data ? event.data.text() : "" };
+    payload = { title: "تنفّس بحرية", body: event.data ? event.data.text() : "" };
   }
 
-  const title = payload.title || "كنف";
+  const title = payload.title || "تنفّس بحرية";
   const options = {
     body: payload.body || "",
     // KANAF-ORD-0026 ب-1: المسار الصحيح هو /icons/ — "/icon-192.png" لم يوجد قط، وعلى Render
