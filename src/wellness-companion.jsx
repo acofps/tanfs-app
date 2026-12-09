@@ -143,8 +143,10 @@ async function rawRequest(path, { method = "GET", body, token, timeoutMs = REQUE
   try {
     res = await fetch(`${API_BASE}${path}`, {
       method,
+      /* Content-Type مع الجسم وحده — KANAF-ORD-0030 §3. بلا جسم لا معنى له (الخادم يعطي req.body = {}
+         بوجوده وغيابه)، ووجوده يجعل كل GET «غير بسيط» فيسبقه طلب تمهيدي OPTIONS. الشرط نفسه شرط body أدناه. */
       headers: {
-        "Content-Type": "application/json",
+        ...(body ? { "Content-Type": "application/json" } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -5342,7 +5344,7 @@ ${screenings.length ? screenings.map((s) => `- ${INSTRUMENTS.find((i) => i.k ===
 
    • الطلب «بسيط» بلا ترويسة مخصّصة (لا Content-Type ولا Authorization)
      فلا يحتاج المتصفح طلباً تمهيدياً، والنقطة تردّ 405 على OPTIONS.
-     ولهذا لا يمرّ بـ api() (ترسل Content-Type دائماً).
+     ولهذا لا يمرّ بـ api() (ترسل Content-Type مع كل جسم، وAuthorization مع الجلسة).
    • يُحفظ الردّ الناجح لمدة الجلسة (الذاكرة وsessionStorage)، ويحترم
      المتصفح Cache-Control: max-age=300 فوق ذلك — النقطة خلف حدّ 120
      طلباً في الدقيقة لكل عنوان، ومستخدمو الجوال يتشاركون العناوين.
