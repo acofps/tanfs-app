@@ -951,7 +951,7 @@ function PaywallPlans({ onSubscribe, plans = [], subscription, entitled, busy, o
             className="w-full py-3 rounded-xl text-sm font-bold disabled:opacity-60"
             style={{ background: T.accent, color: "#fff" }}
           >
-            {busy ? "جارٍ التحويل لصفحة الدفع…"
+            {busy ? "جارٍ تجهيز الدفع…"
               : effectiveSelected === currentId ? "تجديد الباقة"
               : currentId ? "التحويل إلى هذه الباقة"
               : "الاشتراك"}
@@ -962,6 +962,209 @@ function PaywallPlans({ onSubscribe, plans = [], subscription, entitled, busy, o
             {currentId ? " تغيير الباقة يبدأ من تاريخ الدفع ويضيف مدة الباقة الجديدة على ما تبقّى لك." : ""}
           </p>
         </>
+      )}
+    </div>
+  );
+}
+
+/* ============================================================
+   الدفع بالنموذج المضمَّن — KANAF-ORD-0038 §1 و§5-1
+
+   🔴 بيانات البطاقة تذهب من هذا المتصفح إلى ميسر مباشرة (POST /v1/payments بالمفتاح العلني pk_)،
+      ولا تمرّ بخادمنا ولا تُحفظ ولا تُسجَّل هنا: لا console، ولا localStorage، ولا نصّ خطأ يحملها.
+      الخادم يعطي ما يُبنى منه الطلب (المبلغ، الوصف، callback_url، البيانات الوصفية، save_card، المفتاح العلني)
+      ونصّ الموافقة الذي يُعرض هنا حرفاً قبل الضغط — وهو نفسه ما يُخزَّن موافقةً بعد الدفع.
+   بعد 3-D Secure يعيد ميسر المتصفح إلى callback_url: جذر التطبيق مع ?invoice= (ويضيف ميسر id وstatus)،
+   فيعيد التطبيق سؤال الاشتراك بعد ثوانٍ كما بعد الصفحة المستضافة (ORD-0033). التفعيل من الإشعار وحده.
+   ⚠️ غير مُتحقَّق على ميسر الحقيقي — خطوات التحقق في KANAF-DLV-0038.
+   ============================================================ */
+const MOYASAR_PAYMENTS_URL = "https://api.moyasar.com/v1/payments";
+
+const sar = (n) => `${Number(n).toFixed(2)} ريال`;
+
+/** يرسل البطاقة إلى ميسر مباشرة. يعيد { ok, status, data } أو { offline: true }. لا يسجّل شيئاً. */
+async function submitCardPayment(payment, card) {
+  const body = {
+    amount: payment.amountHalalas,
+    currency: payment.currency,
+    description: payment.description,
+    callback_url: payment.callbackUrl,
+    metadata: payment.metadata,
+    source: {
+      type: "creditcard",
+      name: card.name,
+      number: card.number,
+      month: card.month,
+      year: card.year,
+      cvc: card.cvc,
+      save_card: payment.saveCard === true,
+    },
+  };
+  let res;
+  try {
+    res = await fetch(MOYASAR_PAYMENTS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Basic " + btoa(`${payment.publishableKey}:`) },
+      body: JSON.stringify(body),
+    });
+  } catch { return { offline: true }; }
+  let data = null;
+  try { data = await res.json(); } catch {}
+  return { ok: res.ok, status: res.status, data };
+}
+
+function withQuery(url, params) {
+  const u = new URL(url, window.location.origin);
+  for (const [k, v] of Object.entries(params)) if (v) u.searchParams.set(k, v);
+  return u.toString();
+}
+
+function CheckoutSheet({ checkout, onClose }) {
+  const T = useT();
+  const [name, setName] = useState("");
+  const [number, setNumber] = useState("");
+  const [expiry, setExpiry] = useState("");
+  const [cvc, setCvc] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const { payment, amounts, autorenew } = checkout;
+
+  const pay = async () => {
+    setErr("");
+    const digits = number.replace(/\D/g, "");
+    const m = expiry.replace(/\s/g, "").match(/^(\d{1,2})\s*\/?\s*(\d{2}|\d{4})$/);
+    if (!name.trim()) return setErr("اكتب الاسم كما هو على البطاقة.");
+    if (digits.length < 12 || digits.length > 19) return setErr("رقم البطاقة غير مكتمل.");
+    if (!m || Number(m[1]) < 1 || Number(m[1]) > 12) return setErr("تاريخ الانتهاء بصيغة شهر/سنة، مثل 08/28.");
+    if (!/^\d{3,4}$/.test(cvc)) return setErr("رمز الأمان ثلاثة أرقام أو أربعة.");
+    const year = m[2].length === 2 ? 2000 + Number(m[2]) : Number(m[2]);
+    setBusy(true);
+    const r = await submitCardPayment(payment, { name: name.trim(), number: digits, month: Number(m[1]), year, cvc });
+    if (r.offline) { setBusy(false); return setErr("ما قدرنا نتصل بمزوّد الدفع. تأكد من اتصالك وحاول مرة ثانية — ما خُصم منك شي."); }
+    const p = r.data || {};
+    if (r.ok && p.status === "initiated" && p.source && p.source.transaction_url) {
+      // 3-D Secure لدى البنك، ثم يعيد ميسر المتصفح إلى callback_url.
+      window.location.assign(p.source.transaction_url);
+      return;
+    }
+    if (r.ok && p.status === "paid") {
+      window.location.assign(withQuery(payment.callbackUrl, { id: p.id, status: "paid" }));
+      return;
+    }
+    setBusy(false);
+    setCvc("");
+    if (r.ok && p.status === "failed") return setErr("البنك ما قبل العملية، وما خُصم منك شي. تأكد من البطاقة أو جرّب بطاقة ثانية.");
+    return setErr(r.status >= 400 && r.status < 500 ? "تأكد من بيانات البطاقة وحاول مرة ثانية — ما خُصم منك شي." : "صار خلل عند مزوّد الدفع، وما خُصم منك شي. حاول بعد دقائق.");
+  };
+
+  const field = "w-full py-2.5 px-3 rounded-lg text-sm";
+  const fieldStyle = { background: T.surfaceAlt, color: T.ink, border: `1px solid ${T.surfaceAlt}`, fontSize: 16 };
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-4" style={{ background: "rgba(18,51,47,0.55)" }}>
+      <div data-testid="checkout-sheet" className="w-full sm:max-w-md rounded-2xl p-5 max-h-[92vh] overflow-y-auto" style={{ background: T.surface }}>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="font-bold text-base" style={{ color: T.ink }}>الدفع — {checkout.planLabel}</h2>
+          <button onClick={onClose} disabled={busy} className="p-1.5 rounded-full" style={{ background: T.surfaceAlt }} aria-label="إغلاق"><X size={16} color={T.muted} /></button>
+        </div>
+
+        <div className="rounded-xl p-3 mb-3 space-y-1.5" style={{ background: T.surfaceAlt }}>
+          <div data-testid="checkout-due-today" className="flex items-center justify-between text-sm">
+            <span style={{ color: T.muted }}>تدفع اليوم</span>
+            <span className="font-extrabold" style={{ color: T.ink }}>{sar(amounts.dueTodaySar)}</span>
+          </div>
+          {autorenew ? (
+            <div data-testid="checkout-renews-at" className="flex items-center justify-between text-sm">
+              <span style={{ color: T.muted }}>يتجدد بـ</span>
+              <span className="font-bold" style={{ color: T.ink }}>{sar(autorenew.renewalAmountSar)} كل فترة</span>
+            </div>
+          ) : (
+            <div data-testid="checkout-no-autorenew" className="text-[11px]" style={{ color: T.muted }}>لا تجديد تلقائي مع هذه الدفعة.</div>
+          )}
+        </div>
+
+        <div className="space-y-2" dir="ltr">
+          <input aria-label="الاسم على البطاقة" autoComplete="cc-name" placeholder="Name on card" value={name} onChange={(e) => setName(e.target.value)} className={field} style={fieldStyle} />
+          <input aria-label="رقم البطاقة" autoComplete="cc-number" inputMode="numeric" placeholder="Card number" value={number} onChange={(e) => setNumber(e.target.value.replace(/[^\d ]/g, "").slice(0, 23))} className={field} style={fieldStyle} />
+          <div className="flex gap-2">
+            <input aria-label="تاريخ الانتهاء" autoComplete="cc-exp" inputMode="numeric" placeholder="MM/YY" value={expiry} onChange={(e) => setExpiry(e.target.value.replace(/[^\d/ ]/g, "").slice(0, 7))} className={field} style={fieldStyle} />
+            <input aria-label="رمز الأمان" autoComplete="cc-csc" inputMode="numeric" placeholder="CVC" value={cvc} onChange={(e) => setCvc(e.target.value.replace(/\D/g, "").slice(0, 4))} className={field} style={fieldStyle} />
+          </div>
+        </div>
+
+        {autorenew && (
+          /* §5-1: سطر الموافقة قبل الضغط، بنصّه الذي سيُخزَّن — من الخادم حرفاً، لا يُكتب هنا. */
+          <p data-testid="checkout-consent-text" className="text-[11px] leading-6 mt-3 p-3 rounded-xl" style={{ background: T.accentSoft, color: T.ink }}>
+            {autorenew.consentText}
+          </p>
+        )}
+
+        {err && <p data-testid="checkout-error" className="text-[11px] mt-2" style={{ color: T.crisis }}>{err}</p>}
+
+        <button data-testid="checkout-pay" onClick={pay} disabled={busy} className="w-full py-3 mt-3 rounded-xl text-sm font-bold disabled:opacity-60" style={{ background: T.accent, color: "#fff" }}>
+          {busy ? "جارٍ الدفع…" : autorenew ? `ادفع ${sar(amounts.dueTodaySar)} وفعّل التجديد التلقائي` : `ادفع ${sar(amounts.dueTodaySar)}`}
+        </button>
+        <p className="text-[10px] text-center leading-5 mt-2" style={{ color: T.muted }}>
+          بيانات البطاقة تذهب مباشرة إلى بوابة ميسر، وما نحفظها عندنا. تصلك فاتورة ضريبية بعد إتمام العملية.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/* KANAF-ORD-0038 §5-2 — التجديد التلقائي في «حسابي ← الاشتراك». */
+function AutorenewPanel({ autorenew, subscription, busy, confirming, setConfirming, onStop, onStart }) {
+  const T = useT();
+  const card = autorenew.card;
+  const endDate = subscription && subscription.renewalDate ? new Date(subscription.renewalDate).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn") : null;
+  return (
+    <div data-testid="autorenew-panel" className="p-3 rounded-xl mb-2" style={{ background: T.surfaceAlt }}>
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-bold" style={{ color: T.ink }}>التجديد التلقائي</span>
+        <span data-testid="autorenew-state" className="text-[10px] font-bold px-2 py-1 rounded-full"
+          style={{ background: autorenew.active ? T.accentSoft : T.surface, color: autorenew.active ? T.primaryDark : T.muted }}>
+          {autorenew.active ? "مفعّل" : "متوقف"}
+        </span>
+      </div>
+      {autorenew.active && autorenew.consent && (
+        <p data-testid="autorenew-amount" className="text-[11px] mt-1.5" style={{ color: T.muted }}>
+          يُخصم {sar(autorenew.consent.amountSar)} في كل تجديد{card && card.last4 ? ` من البطاقة •••• ${card.last4}` : ""}، ويصلك إشعار قبله.
+        </p>
+      )}
+      {!autorenew.active && card && card.last4 && (
+        <p data-testid="autorenew-card" className="text-[11px] mt-1.5" style={{ color: T.muted }}>البطاقة المحفوظة: •••• {card.last4}</p>
+      )}
+      {autorenew.active && !confirming && (
+        <button data-testid="autorenew-stop" onClick={() => setConfirming(true)} disabled={busy} className="w-full py-2 mt-2 rounded-lg text-[11px] font-bold" style={{ background: T.surface, color: T.crisis }}>
+          إيقاف التجديد التلقائي
+        </button>
+      )}
+      {autorenew.active && confirming && (
+        <div className="mt-2">
+          <p className="text-[11px] leading-6 mb-2" style={{ color: T.ink }}>
+            الإيقاف يلغي الخصم التلقائي فقط: اشتراكك يكمل{endDate ? ` لين ${endDate}` : ""} وما يُخصم شي تلقائياً بعده. تقدر ترجع تفعّله قبل نهاية المدة.
+          </p>
+          <div className="flex gap-2">
+            <button data-testid="autorenew-stop-confirm" disabled={busy} onClick={onStop} className="flex-1 py-2 rounded-lg text-[11px] font-bold" style={{ background: T.crisisSoft, color: T.crisis }}>
+              {busy ? "جارٍ..." : "تأكيد الإيقاف"}
+            </button>
+            <button onClick={() => setConfirming(false)} className="px-3 py-2 rounded-lg text-[11px] font-bold" style={{ background: T.surface, color: T.muted }}>تراجع</button>
+          </div>
+        </div>
+      )}
+      {!autorenew.active && autorenew.offer && (
+        <div className="mt-2">
+          {/* §3-6: النصّ من الخادم حرفاً، وهو ما يُخزَّن عند التأكيد. */}
+          <p data-testid="autorenew-offer-text" className="text-[11px] leading-6 p-2 rounded-lg" style={{ background: T.surface, color: T.ink }}>{autorenew.offer.text}</p>
+          <button data-testid="autorenew-start" disabled={busy} onClick={onStart} className="w-full py-2 mt-2 rounded-lg text-[11px] font-bold" style={{ background: T.accentSoft, color: T.primaryDark }}>
+            {busy ? "جارٍ..." : "تفعيل التجديد التلقائي"}
+          </button>
+        </div>
+      )}
+      {!autorenew.active && !autorenew.offer && (
+        <p className="text-[11px] mt-1.5" style={{ color: T.muted }}>
+          {/* لا وعد غير صادق: العرض وحفظ البطاقة مع الدفعة الأولى لاشتراك جديد فقط، لا مع تجديد يُدفع والاشتراك ساري. */}
+          {card ? "ما نقدر نفعّله لاشتراكك الحالي." : "يُعرض عليك مع أول دفعة بالبطاقة بعد نهاية اشتراكك الحالي."}
+        </p>
       )}
     </div>
   );
@@ -5675,7 +5878,7 @@ function NotificationsScreen({ notifications, onMarkAllRead, onDelete, onClose }
   );
 }
 
-function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin, remindersOn, onToggleReminders, reminderInfo, onDeleteAccount, onLogout, onClose, onOpenCrisis, subscription, invoices, onManageSubscription, onDownloadInvoice, profile, countries, photoUrl, onSaveProfile, onUploadPhoto, onExportData, onCancelSubscription, onReactivateSubscription }) {
+function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin, remindersOn, onToggleReminders, reminderInfo, onDeleteAccount, onLogout, onClose, onOpenCrisis, subscription, invoices, onManageSubscription, onDownloadInvoice, profile, countries, photoUrl, onSaveProfile, onUploadPhoto, onExportData, onCancelSubscription, onReactivateSubscription, autorenew, onStopAutorenew, onStartAutorenew }) {
   const T = useT();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
@@ -5688,6 +5891,9 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
   const [subBusy, setSubBusy] = useState(false);
   const [subMsg, setSubMsg] = useState("");
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [confirmingStopRenewal, setConfirmingStopRenewal] = useState(false);
+  /* KANAF-ORD-0038 §5-4: «يتجدد في» حين تكون موافقة تجديد تلقائي سارية، و«ينتهي في» حين لا تكون. */
+  const renewsAutomatically = Boolean(autorenew && autorenew.active) && !(subscription && subscription.cancelAtPeriodEnd);
   const [newPin, setNewPin] = useState("");
   const [showPolicy, setShowPolicy] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -5936,7 +6142,7 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
                   </div>
                   {subscription.renewalDate && (
                     <div className="text-[11px] mt-0.5" style={{ color: T.muted }}>
-                      {subscription.cancelAtPeriodEnd ? "ينتهي في" : STORE_MODE ? "ساري حتى" : "يتجدد في"}{" "}
+                      {subscription.cancelAtPeriodEnd ? "ينتهي في" : STORE_MODE ? "ساري حتى" : renewsAutomatically ? "يتجدد في" : "ينتهي في"}{" "}
                       {new Date(subscription.renewalDate).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}
                     </div>
                   )}
@@ -5959,10 +6165,27 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
                   تغيير الباقة
                 </button>
               )}
+              {/* KANAF-ORD-0038 §5-2: التجديد التلقائي — حالته وبطاقته وإيقافه والعودة إليه.
+                  منفصل عن «إنهاء الاشتراك بنهاية المدة» أدناه: الإيقاف يُلغي موافقة الخصم التلقائي ويُبقي
+                  الاشتراك كما هو، والإنهاء يُنهي الاشتراك نفسه بنهاية مدته. */}
+              {!STORE_MODE && autorenew && autorenew.available && (
+                <AutorenewPanel
+                  autorenew={autorenew} subscription={subscription} busy={subBusy}
+                  confirming={confirmingStopRenewal} setConfirming={setConfirmingStopRenewal}
+                  onStop={async () => {
+                    setSubBusy(true); const r = await onStopAutorenew(); setSubBusy(false); setConfirmingStopRenewal(false);
+                    setSubMsg(r?.ok ? "تم. أوقفنا التجديد التلقائي، واشتراكك مستمر لين نهاية مدته." : r?.offline ? "ما قدرنا نتصل — تأكد من اتصالك." : "ما قدرنا ننفّذ الطلب الحين.");
+                  }}
+                  onStart={async () => {
+                    setSubBusy(true); const r = await onStartAutorenew(); setSubBusy(false);
+                    setSubMsg(r?.ok ? "تم. فعّلنا التجديد التلقائي." : r?.offline ? "ما قدرنا نتصل — تأكد من اتصالك."
+                      : r?.error === "consent_terms_changed" || r?.error === "consent_version_outdated" ? "تغيّرت شروط التجديد قبل التأكيد — راجع النص المحدَّث وأكّد من جديد." : "ما قدرنا ننفّذ الطلب الحين.");
+                  }}
+                />
+              )}
               {/* إنهاء الاشتراك وإعادة تفعيله — KANAF-ORD-0001 R15-10.
-                  لا خصم تلقائياً في تنفس أصلاً: كل تجديد فاتورة تدفعها بنفسك.
-                  فالإنهاء هنا لا «يوقف خصماً»، ولا يسترد مبلغاً — يعني فقط أن
-                  اشتراكك يتوقف بنهاية المدة المدفوعة وتظل مستفيداً حتى ذلك اليوم. */}
+                  الإنهاء لا يسترد مبلغاً: يعني أن الاشتراك يتوقف بنهاية المدة المدفوعة ويظل العضو مستفيداً حتى
+                  ذلك اليوم، ولا يُجدَّد بعده ولو كان التجديد التلقائي مفعّلاً (الخادم لا يجدّد اشتراكاً «ينتهي بنهاية المدة»). */}
               {onCancelSubscription && subscription.status !== "canceling" && !confirmingCancel && (
                 <button onClick={() => { setConfirmingCancel(true); setSubMsg(""); }} className="w-full py-2 mt-2 rounded-lg text-[11px] font-bold" style={{ background: "transparent", color: T.muted }}>
                   إنهاء الاشتراك بنهاية المدة
@@ -5971,10 +6194,10 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
               {confirmingCancel && (
                 <div className="mt-2 p-3 rounded-xl" style={{ background: T.surfaceAlt }}>
                   <p className="text-[11px] leading-6 mb-2" style={{ color: T.ink }}>
-                    {STORE_MODE ? "" : "ما فيه خصم تلقائي في تنفس — التجديد دايم بفاتورة تدفعها بنفسك. "}
+                    {STORE_MODE ? "" : "هذا غير «إيقاف التجديد التلقائي». "}
                     الإنهاء يعني إن اشتراكك يتوقف بنهاية المدة المدفوعة
                     {subscription.renewalDate ? ` (${new Date(subscription.renewalDate).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")})` : ""}
-                    وتظل تستفيد منه لين ذاك اليوم. الإنهاء ما يرجّع مبلغ مدفوع، وتقدر تتراجع عنه قبل نهاية المدة.
+                    وتظل تستفيد منه لين ذاك اليوم، وما يتجدّد ولا يُخصم شي بعده. الإنهاء ما يرجّع مبلغ مدفوع، وتقدر تتراجع عنه قبل نهاية المدة.
                   </p>
                   <div className="flex gap-2">
                     <button disabled={subBusy} onClick={async () => {
@@ -11200,6 +11423,8 @@ export default function App() {
   const [subscription, setSubscription] = useState(null); // { planId, label, price, period, chargeTotal, startedAt }
   const [invoices, setInvoices] = useState([]); // { id, date, plan, amount, status }
   const [showPaywall, setShowPaywall] = useState(false);
+  const [checkout, setCheckout] = useState(null); // KANAF-ORD-0038 §1: ردّ create-invoice (mode=embedded) + اسم الباقة
+  const [autorenew, setAutorenew] = useState(null); // KANAF-ORD-0038 §5-2: GET /api/billing/autorenew
   const [notifications, setNotifications] = useState([]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
@@ -11750,6 +11975,8 @@ export default function App() {
       );
     }
     if (STORE_MODE) return; // A9: الاستحقاق أعلاه يبقى؛ الفواتير لا تُجلب.
+    const ar = await api("/api/billing/autorenew", { auth: true });
+    if (ar.ok) setAutorenew(ar.data);
     const i = await api("/api/payments/invoices", { auth: true });
     if (i.ok) {
       setInvoices(
@@ -11776,6 +12003,10 @@ export default function App() {
     // مرة بعد ثلاث ثوانٍ بدل أن نعرض للعميل «ما عندك اشتراك» ونحن
     // نعرف أنه دفع للتو.
     const q = new URLSearchParams(window.location.search);
+    /* KANAF-ORD-0038: عودة من 3-D Secure بنتيجة فاشلة — ميسر يضيف status=failed إلى callback_url. */
+    if (q.get("status") === "failed") {
+      addNotification("ما تمت عملية الدفع", "البنك ما أكمل العملية، وما خُصم منك شي. تقدر تحاول مرة ثانية من صفحة الاشتراك.", "warning", `pay-failed-${q.get("id") || "x"}`);
+    }
     if (q.get("status") === "paid" || q.get("invoice") || q.get("id")) {
       const t1 = setTimeout(refreshBilling, 3000);
       const t2 = setTimeout(refreshBilling, 9000);
@@ -11785,20 +12016,22 @@ export default function App() {
   }, [user]);
 
   /**
-     الاشتراك: ينشئ فاتورة حقيقية على الخادم ويوجّه لصفحة الدفع
-     المستضافة لدى المزوّد. **لا يفعّل شيئاً هنا** — التفعيل يقع في
-     الـwebhook وحده، لأن العودة من المتصفح ليست دليلاً على أن المال
-     وصل: رابط النجاح يمكن فتحه يدوياً.
+     الاشتراك: ينشئ فاتورة حقيقية على الخادم ويفتح نموذج الدفع المضمَّن
+     (KANAF-ORD-0038 §1) — البطاقة تذهب من المتصفح إلى ميسر مباشرة.
+     **لا يفعّل شيئاً هنا** — التفعيل يقع في الـwebhook وحده، لأن العودة
+     من المتصفح ليست دليلاً على أن المال وصل.
+     طريق التراجع إلى الصفحة المستضافة (لم يُبنَ): احذف mode من الطلب، وأعد
+     window.location.href = r.data.checkoutUrl مكان setCheckout — الخادم ما زال يخدمه.
    */
   const handleSubscribe = async (planId) => {
     // A2: حارس أخير ولو وصلها أحد من مسار لم يُخفَ — لا فاتورة ولا انتقال إلى صفحة الدفع.
     if (STORE_MODE) return;
     if (!user) { setAuthOpen(true); return; }
     setSubscribeBusy(true);
-    const r = await api("/api/payments/create-invoice", { method: "POST", body: { planId }, auth: true });
+    const r = await api("/api/payments/create-invoice", { method: "POST", body: { planId, mode: "embedded" }, auth: true });
     setSubscribeBusy(false);
-    if (r.ok && r.data.checkoutUrl) {
-      window.location.href = r.data.checkoutUrl;
+    if (r.ok && r.data.mode === "embedded" && r.data.payment) {
+      setCheckout({ ...r.data, planLabel: plans.find((p) => p.id === planId)?.label || planId });
       return;
     }
     addNotification(
@@ -11886,7 +12119,7 @@ export default function App() {
     setProfile(null); setPhotoUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return null; });
     setLogs([]); setScreenings([]); setGratitude([]); setPin(null); setLocked(false); setActivePlan(null); setPlanHistory([]);
     setStepCompletions([]); setSupportCircle([]); setSafetyPlan(null); setSafetyPlanVersion(null); setSessionTasks([]); setSessionTopics([]); setNextSessionDate(null);
-    setSubscribed(false); setSubscription(null); setInvoices([]); setTrialStartedAt(null); setNotifications([]);
+    setSubscribed(false); setSubscription(null); setInvoices([]); setAutorenew(null); setCheckout(null); setTrialStartedAt(null); setNotifications([]);
     setCbtSessions([]); setCbtActiveTool(null); setCbtPendingActions([]); setWeeklyCompassFeedback([]); setCompassNotifiedPeriods([]); setCompassSeenReports({});
     setJourneyEnrollments([]); setJourneyView(null);
     setNotebookEntries([]); setNotebookView(null); setNotebookSpecialistExcerpts([]);
@@ -11940,6 +12173,20 @@ export default function App() {
   const reactivateSubscription = async () => {
     const r = await api("/api/payments/subscription/reactivate", { method: "POST", body: {}, auth: true });
     if (r.ok) await refreshBilling();
+    return { ok: r.ok, offline: r.offline, error: r.data?.error };
+  };
+  /* KANAF-ORD-0038 §5-2: إيقاف التجديد التلقائي (يسحب الموافقة، والاشتراك باقٍ) والعودة إليه
+     (موافقة جديدة بالنصّ والمبلغ المعروضين — الخادم يرفض إن تغيّرا قبل الضغط). */
+  const stopAutorenew = async () => {
+    const r = await api("/api/billing/autorenew/cancel", { method: "POST", body: {}, auth: true });
+    if (r.ok) await refreshBilling();
+    return { ok: r.ok, offline: r.offline, error: r.data?.error };
+  };
+  const startAutorenew = async () => {
+    const offer = autorenew && autorenew.offer;
+    if (!offer) return { ok: false };
+    const r = await api("/api/billing/autorenew/consent", { method: "POST", body: { consentVersion: offer.consentVersion, amountSar: offer.amountSar }, auth: true });
+    await refreshBilling();
     return { ok: r.ok, offline: r.offline, error: r.data?.error };
   };
 
@@ -12878,6 +13125,9 @@ export default function App() {
               onExportData={exportMyData}
               onCancelSubscription={cancelSubscription}
               onReactivateSubscription={reactivateSubscription}
+              autorenew={autorenew}
+              onStopAutorenew={stopAutorenew}
+              onStartAutorenew={startAutorenew}
               onLogout={() => { setProfileOpen(false); logout(); }}
               onClose={() => setProfileOpen(false)}
               onOpenCrisis={() => { setProfileOpen(false); openCrisis(); }}
@@ -12902,6 +13152,7 @@ export default function App() {
               />
             </div>
           )}
+          {checkout && <CheckoutSheet checkout={checkout} onClose={() => setCheckout(null)} />}
           {showPaywall && (
             <div className="fixed inset-0 z-50 overflow-y-auto" style={{ background: T.bg }}>
               <div className="max-w-md mx-auto p-4">

@@ -17,6 +17,7 @@
     { "name": "e2e-b11-crisis-source", "approveContent": true },
     { "name": "e2e-cons03-delete-paid" },
     { "name": "e2e-n01-pin-crisis" },
-    { "name": "e2e-n02-holds" }
+    { "name": "e2e-n02-holds" },
+    { "name": "e2e-o38-checkout", "serverEnv": { "AUTORENEW_ENABLED": "1", "PAYMENT_PUBLISHABLE_KEY": "pk_test_e2eonly", "INTEGRATIONS_ENC_KEY": "1111111111111111111111111111111111111111111111111111111111111111", "APP_BASE_URL": "{APP}" } }
   ]
 }

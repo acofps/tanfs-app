@@ -190,6 +190,8 @@ for (const s of plan) {
   if (sd.status !== 0 || !fs.existsSync(seedFile)) { rec.status = "SETUP_FAILED"; rec.reason = "seed failed"; fail(`${name}: ${rec.reason}`); dropDb(purpose); continue; }
   const srvEnv = { ...baseEnv, ...dbEnv, PORT: String(SERVER_PORT), ALLOWED_ORIGINS: APP, KANAF_FAKE_MODEL: "1", KANAF_FAKE_LAZY_PAYMENTS: "1", ...jwtEnv };
   if (process.env.KANAF_E2E_PDF_CHROME) srvEnv.PUPPETEER_EXECUTABLE_PATH = process.env.KANAF_E2E_PDF_CHROME;
+  /* KANAF-ORD-0038: متغيّرات خادم لمجموعة بعينها من suites.json (serverEnv)، و{APP} يُستبدل بعنوان التطبيق. */
+  for (const [k, v] of Object.entries(s.serverEnv || {})) srvEnv[k] = String(v).replaceAll("{APP}", APP.replace(/\/+$/, ""));
   const srv = startOwned(process.execPath, ["test-support/run-local-server.mjs"], { cwd: SERVER_DIR, env: srvEnv }, path.join(RAW, `${name}.server.log`));
   const web = startOwned(process.execPath, [path.join(E2E_DIR, "serve-dist.mjs"), DIST, String(APP_PORT)], { cwd: E2E_DIR, env: baseEnv }, path.join(RAW, `${name}.app.log`));
   const notReady = await waitReady([`${API}/api/health`, `${APP}/`], [srv, web], READY_TIMEOUT);

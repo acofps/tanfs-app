@@ -67,7 +67,16 @@ const PLANS = [
   { plan_key: "monthly", name: "شهري", price_sar: 29, duration_days: 30, features: ["سند بلا حدود"] },
   { plan_key: "annual", name: "سنوي", price_sar: 229, duration_days: 365, features: ["سند بلا حدود"] },
 ];
-const GATEWAY = "https://gateway.payments.invalid/checkout/1";
+/* KANAF-ORD-0038 §1: «بوابة الدفع» صارت نموذجاً مضمَّناً — البطاقة تُرسل من المتصفح إلى ميسر مباشرة.
+   الانتقال إلى البوابة = طلب POST إلى GATEWAY بعد ملء النموذج. */
+const GATEWAY = "https://api.moyasar.com/v1/payments";
+const EMBEDDED_CHECKOUT = {
+  invoiceId: "inv-embedded-1", mode: "embedded", reused: false,
+  amounts: { dueTodaySar: 29, renewalSar: 29, currency: "SAR" },
+  autorenew: { consentVersion: "2026-12-v3", renewalAmountSar: 29, consentText: "أوافق على أن يجدّد تنفس بحرية اشتراكي في «شهري» تلقائياً — نصّ اختبار." },
+  payment: { publishableKey: "pk_test_storemode", amountHalalas: 2900, currency: "SAR", description: "اشتراك تنفس+ — شهري",
+    callbackUrl: "https://app.invalid/?invoice=inv-embedded-1", metadata: { kanaf_invoice_id: "inv-embedded-1" }, saveCard: true },
+};
 const subscriber = (now) => ({
   entitled: true,
   subscription: { planId: "monthly", planName: "شهري", priceSar: 29, currency: "SAR", billingCycle: "monthly",
@@ -114,7 +123,7 @@ async function newSession(browser, mode, account, calls) {
       case "/api/payments/plans": return json(200, { plans: PLANS });
       case "/api/payments/subscription": return json(200, account.subscriber ? subscriber(account.now) : { subscription: null, entitled: false });
       case "/api/payments/invoices": return json(200, account.subscriber ? INVOICES : { invoices: [] });
-      case "/api/payments/create-invoice": return json(200, { checkoutUrl: GATEWAY });
+      case "/api/payments/create-invoice": return json(201, EMBEDDED_CHECKOUT);
       case "/api/chat": return json(402, { error: "plus_required" });
       case "/api/me/account/delete": return json(200, { ok: true });
       /* KANAF-ORD-0023 ملحق: نصّا الخصوصية والشروط من المصدر الواحد — نصّ اختبار محايد (المحتوى الحقيقي يُقاس منفصلاً). */
@@ -225,9 +234,16 @@ async function probe(browser, mode) {
     seen.A3_paywall_invitation = /اشترك عشان تفتح سند/.test(screens["s3-path-trial-ended"]);
     if (seen.A1_plans_list) {
       await p.getByRole("button", { name: "الاشتراك", exact: true }).click(); await p.waitForTimeout(1500);
+      if (await has(p, '[data-testid="checkout-sheet"]')) {
+        await p.getByLabel("الاسم على البطاقة").fill("SARA TEST");
+        await p.getByLabel("رقم البطاقة").fill("4111 1111 1111 1111");
+        await p.getByLabel("تاريخ الانتهاء").fill("12/30");
+        await p.getByLabel("رمز الأمان").fill("123");
+        await p.locator('[data-testid="checkout-pay"]').click(); await p.waitForTimeout(1200);
+      }
     }
     seen.A2_create_invoice = calls.some((c) => c.method === "POST" && c.url.endsWith("/api/payments/create-invoice"));
-    seen.A12_gateway_navigation = calls.some((c) => c.url.startsWith("https://gateway.payments.invalid"));
+    seen.A12_gateway_navigation = calls.some((c) => c.method === "POST" && c.url.startsWith(GATEWAY));
     errors.push(...s.errors); await s.ctx.close();
   }
   {
@@ -315,7 +331,7 @@ for (const mode of MODES) {
     check("A12 لا انتقال إلى بوابة الدفع", !v.A12_gateway_navigation);
     const offending = Object.entries(r.screens).filter(([, t]) => PURCHASE_WORDS.test(t)).map(([n, t]) => `${n}: «${t.match(PURCHASE_WORDS)[0]}»`);
     check("F2 لا كلمة شراء ولا سعر في أي شاشة", offending.length === 0, offending.join(" · "));
-    const bad = r.calls.filter((c) => PURCHASE_PATHS.some((p) => c.url.endsWith(p)) || c.url.startsWith("https://gateway.payments.invalid"));
+    const bad = r.calls.filter((c) => PURCHASE_PATHS.some((p) => c.url.endsWith(p)) || c.url.startsWith("https://api.moyasar.com"));
     check("F3 لا طلب شراء ولا انتقال إلى البوابة", bad.length === 0, bad.map((c) => `${c.method} ${c.url}`).join(" · "));
     check("F4 حذف الحساب", v.F4_delete_request);
   }
