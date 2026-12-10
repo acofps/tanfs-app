@@ -2460,6 +2460,55 @@ const SYSTEM_PROMPT = `أنت مساعد رقمي منظّم داخل تطبيق
 11. ممنوع تبتكر تمريناً أو نموذجاً سريرياً جديداً خارج الأدوات الأربعة المذكورة أعلاه. لا تسمّي تشوهاً معرفياً بوصفه حقيقة مؤكدة، ولا تجبر المستخدم على فكرة إيجابية، ولا تختار القرار النهائي بدل المستخدم بأي تمرين حل مشكلات.
 12. لو المحادثة بدأت من "بوصلة تنفس" (تقرير أسبوعي)، تذكّر: البوصلة ملاحظات إحصائية وصفية مبنية على بيانات المستخدم، مو تشخيص. لا تحوّل أي ارتباط ذكرته البوصلة إلى علاقة سببية مؤكدة. المستخدم هو الأقدر على معرفة إذا كانت الملاحظة تعكس تجربته الفعلية أو لا — لو قال إنها ما تعكس تجربته، لا تجادله ولا تصر إنها صحيحة.`;
 
+/* ------------------------------------------------------------
+   سند والكيبورد — KANAF-ORD-0035/4
+   ------------------------------------------------------------
+   iOS Safari (وChrome أندرويد منذ 108) لا يصغّر الصفحة حين يظهر
+   الكيبورد: يصغر «المنظور المرئي» وحده، و70vh تبقى محسوبة على
+   الشاشة كاملة، فينزل سطر الكتابة وزرّ الإرسال تحت الكيبورد.
+
+   الحلّ هنا لسند وحده: ما دام حقل سند مركَّزاً وvisualViewport يقول
+   إن جزءاً من الشاشة مغطّى، يصير ارتفاع صندوق المحادثة = من أعلاه
+   إلى أسفل الجزء المرئي، فيجلس سطر الكتابة فوق الكيبورد مباشرة.
+   خلاف ذلك (لا تركيز، لا كيبورد، تكبير بالإصبع، متصفّح بلا
+   visualViewport) يبقى كل شيء كما كان: 70vh.
+
+   لا interactive-widget في وسم viewport (يغيّر سلوك الصفحة كلها،
+   وSafari لا يدعمه)، ولا مساس بشريط التنقّل ولا بـsafe-area ولا
+   بأي شاشة أخرى. والتحقق من كيبورد iOS حقيقي على المالك بعد النشر.
+
+   للتراجع: اجعل السطر التالي false.
+   ------------------------------------------------------------ */
+const SANAD_KEYBOARD_FOLLOW = true;
+const SANAD_KEYBOARD_MIN_COVER = 120; // أقل من هذا ليس كيبورداً (شريط عنوان يختفي مثلاً)
+
+function useSanadKeyboard(active, wrapRef) {
+  const [box, setBox] = useState(null); // null = التخطيط المعتاد (70vh)
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!SANAD_KEYBOARD_FOLLOW || !active || !vv) { setBox(null); return undefined; }
+    const update = () => {
+      const el = wrapRef.current;
+      // المنظور التخطيطي لا يتغيّر بالكيبورد في iOS ولا في Chrome الحديث؛ المرئي وحده يصغر.
+      const covered = Math.max(window.innerHeight, document.documentElement.clientHeight) - vv.height;
+      if (!el || vv.scale > 1.01 || covered < SANAD_KEYBOARD_MIN_COVER) { setBox((b) => (b ? null : b)); return; }
+      // getBoundingClientRect وoffsetTop كلاهما بالنسبة إلى المنظور التخطيطي.
+      const height = Math.max(160, Math.round(vv.offsetTop + vv.height - el.getBoundingClientRect().top));
+      setBox((b) => (b && b.height === height ? b : { height }));
+    };
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    window.addEventListener("scroll", update, { passive: true });
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+      window.removeEventListener("scroll", update);
+    };
+  }, [active]);
+  return box;
+}
+
 function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContext, initialAssistantMessage }) {
   const T = useT();
   const [messages, setMessages] = useState([
@@ -2468,10 +2517,17 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const endRef = useRef(null);
+  const wrapRef = useRef(null);
+  const listRef = useRef(null);
+  const [inputFocused, setInputFocused] = useState(false);
+  const kb = useSanadKeyboard(inputFocused, wrapRef);
 
   useEffect(() => {
+    /* والكيبورد ظاهر يُمرَّر صندوق الرسائل وحده: scrollIntoView يمرّر الصفحة
+       أيضاً فقد يدفع سطر الكتابة تحت الكيبورد من جديد. */
+    if (kb && listRef.current) { listRef.current.scrollTop = listRef.current.scrollHeight; return; }
     endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, loading]);
+  }, [messages, loading, kb?.height]);
 
   const send = async () => {
     const text = input.trim();
@@ -2539,8 +2595,8 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
   };
 
   return (
-    <div className="flex flex-col md:max-w-2xl md:mx-auto md:w-full" style={{ height: "70vh" }}>
-      <div className="flex-1 overflow-y-auto space-y-1 pb-3 pr-1">
+    <div ref={wrapRef} data-testid="sanad-chat" className="flex flex-col md:max-w-2xl md:mx-auto md:w-full" style={{ height: kb ? `${kb.height}px` : "70vh" }}>
+      <div ref={listRef} className="flex-1 overflow-y-auto space-y-1 pb-3 pr-1">
         {messages.map((m, i) => (
           <div key={i} className={`flex flex-col ${m.role === "user" ? "items-start" : "items-end"} mb-2`}>
             <div
@@ -2582,18 +2638,28 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
         )}
         <div ref={endRef} />
       </div>
-      <div className="flex items-center gap-2 pt-2 border-t" style={{ borderColor: T.surfaceAlt }}>
+      <div
+        data-testid="sanad-composer"
+        className="flex items-center gap-2 pt-2 border-t"
+        /* فوق الكيبورد يُرسم السطر فوق ما قد يطفو عنده (z-30 واتساب، وشريط التنقّل) وتحت اللوحات الملء (z-50). */
+        style={kb ? { borderColor: T.surfaceAlt, position: "relative", zIndex: 40, background: T.bg, paddingBottom: 6 } : { borderColor: T.surfaceAlt }}
+      >
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && send()}
+          onFocus={() => setInputFocused(true)}
+          onBlur={() => setInputFocused(false)}
           placeholder="اكتب رسالتك..."
           className="flex-1 text-sm p-3 rounded-xl outline-none"
           style={{ background: T.surfaceAlt, color: T.ink }}
         />
         <button
           onClick={send}
+          /* يبقى التركيز في الحقل عند الضغط، فلا يُغلق الكيبورد ويتحرّك الزر قبل أن يكتمل الضغط. */
+          onMouseDown={(e) => { if (kb) e.preventDefault(); }}
           disabled={loading}
+          data-testid="sanad-send"
           className="p-3 rounded-xl md:min-w-[44px] md:min-h-[44px] md:flex md:items-center md:justify-center"
           style={{ background: T.accent, color: "#fff" }}
         >
