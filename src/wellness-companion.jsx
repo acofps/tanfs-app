@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useContext, createContext } from "react";
+import { flushSync } from "react-dom";
 import {
   MessageCircle, ClipboardList, Activity, Phone, AlertTriangle,
   Send, Moon, BatteryMedium, Smile, ShieldAlert, ChevronLeft, Info, Loader2,
@@ -2515,7 +2516,12 @@ function useSanadViewportAnchor(active) {
     const update = () => {
       // المنظور التخطيطي لا يتغيّر بالكيبورد؛ المرئي وحده يصغر.
       const covered = Math.max(window.innerHeight, document.documentElement.clientHeight) - vv.height;
-      if (vv.scale > 1.01 || covered < SANAD_KEYBOARD_MIN_COVER) { unlock(); setBox((b) => (b ? null : b)); return; }
+      if (vv.scale > 1.01 || covered < SANAD_KEYBOARD_MIN_COVER) {
+        // الصندوق يعود إلى مكانه في الصفحة أولاً، ثم يُعاد التمرير — وإلا قصُرت
+        // الصفحة لحظتها فقُصّ التمرير المستعاد.
+        if (saved) { flushSync(() => setBox(null)); unlock(); } else setBox((b) => (b ? null : b));
+        return;
+      }
       lock();
       const next = { top: Math.round(vv.offsetTop), left: Math.round(vv.offsetLeft), width: Math.round(vv.width), height: Math.round(vv.height) };
       setBox((b) => (b && b.top === next.top && b.left === next.left && b.width === next.width && b.height === next.height ? b : next));
@@ -2533,7 +2539,8 @@ function useSanadViewportAnchor(active) {
       unlock();
     };
   }, [active]);
-  return box;
+  // حين يزول التركيز يعود الصندوق إلى مكانه في نفس الرسم الذي يُفكّ فيه القفل.
+  return active ? box : null;
 }
 
 function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContext, initialAssistantMessage }) {
