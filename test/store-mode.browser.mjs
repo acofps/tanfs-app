@@ -73,7 +73,8 @@ const GATEWAY = "https://api.moyasar.com/v1/payments";
 const EMBEDDED_CHECKOUT = {
   invoiceId: "inv-embedded-1", mode: "embedded", reused: false,
   amounts: { dueTodaySar: 29, renewalSar: 29, currency: "SAR" },
-  autorenew: { consentVersion: "2026-12-v3", renewalAmountSar: 29, consentText: "أوافق على أن يجدّد تنفس بحرية اشتراكي في «شهري» تلقائياً — نصّ اختبار." },
+  autorenew: { consentVersion: "2026-12-v4", renewalAmountSar: 29, screen: { title: "الدفع — شهري", dueToday: { label: "تدفع اليوم", value: "29.00 ريال" },
+    renews: { label: "يتجدد بـ", value: "29.00 ريال كل شهر" }, payButton: "ادفع 29.00 ريال وفعّل التجديد التلقائي" } },
   payment: { publishableKey: "pk_test_storemode", amountHalalas: 2900, currency: "SAR", description: "اشتراك تنفس+ — شهري",
     callbackUrl: "https://app.invalid/?invoice=inv-embedded-1", metadata: { kanaf_invoice_id: "inv-embedded-1" }, saveCard: true },
 };

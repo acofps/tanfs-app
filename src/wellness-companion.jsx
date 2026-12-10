@@ -1028,6 +1028,9 @@ function CheckoutSheet({ checkout, onClose }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const { payment, amounts, autorenew } = checkout;
+  /* ORD-0038-أ: مع التجديد التلقائي، نصوص الورقة (العنوان، «تدفع اليوم»، «يتجدد بـ»، الزرّ) من الخادم حرفاً —
+     ومنها يُبنى ما يُخزَّن في سجلّ الموافقة، فالمخزَّن هو المعروض. بلا تجديد تلقائي: كما كانت. */
+  const screen = autorenew && autorenew.screen;
 
   const pay = async () => {
     setErr("");
@@ -1063,19 +1066,19 @@ function CheckoutSheet({ checkout, onClose }) {
     <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-4" style={{ background: "rgba(18,51,47,0.55)" }}>
       <div data-testid="checkout-sheet" className="w-full sm:max-w-md rounded-2xl p-5 max-h-[92vh] overflow-y-auto" style={{ background: T.surface }}>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="font-bold text-base" style={{ color: T.ink }}>الدفع — {checkout.planLabel}</h2>
+          <h2 data-testid="checkout-title" className="font-bold text-base" style={{ color: T.ink }}>{screen ? screen.title : `الدفع — ${checkout.planLabel}`}</h2>
           <button onClick={onClose} disabled={busy} className="p-1.5 rounded-full" style={{ background: T.surfaceAlt }} aria-label="إغلاق"><X size={16} color={T.muted} /></button>
         </div>
 
         <div className="rounded-xl p-3 mb-3 space-y-1.5" style={{ background: T.surfaceAlt }}>
           <div data-testid="checkout-due-today" className="flex items-center justify-between text-sm">
-            <span style={{ color: T.muted }}>تدفع اليوم</span>
-            <span className="font-extrabold" style={{ color: T.ink }}>{sar(amounts.dueTodaySar)}</span>
+            <span style={{ color: T.muted }}>{screen ? screen.dueToday.label : "تدفع اليوم"}</span>
+            <span className="font-extrabold" style={{ color: T.ink }}>{screen ? screen.dueToday.value : sar(amounts.dueTodaySar)}</span>
           </div>
-          {autorenew ? (
+          {screen ? (
             <div data-testid="checkout-renews-at" className="flex items-center justify-between text-sm">
-              <span style={{ color: T.muted }}>يتجدد بـ</span>
-              <span className="font-bold" style={{ color: T.ink }}>{sar(autorenew.renewalAmountSar)} كل فترة</span>
+              <span style={{ color: T.muted }}>{screen.renews.label}</span>
+              <span className="font-bold" style={{ color: T.ink }}>{screen.renews.value}</span>
             </div>
           ) : (
             <div data-testid="checkout-no-autorenew" className="text-[11px]" style={{ color: T.muted }}>لا تجديد تلقائي مع هذه الدفعة.</div>
@@ -1091,19 +1094,12 @@ function CheckoutSheet({ checkout, onClose }) {
           </div>
         </div>
 
-        {autorenew && (
-          /* §5-1: سطر الموافقة قبل الضغط، بنصّه الذي سيُخزَّن — من الخادم حرفاً، لا يُكتب هنا. */
-          <p data-testid="checkout-consent-text" className="text-[11px] leading-6 mt-3 p-3 rounded-xl" style={{ background: T.accentSoft, color: T.ink }}>
-            {autorenew.consentText}
-          </p>
-        )}
-
         {err && <p data-testid="checkout-error" className="text-[11px] mt-2" style={{ color: T.crisis }}>{err}</p>}
 
         <button data-testid="checkout-pay" onClick={pay} disabled={busy} className="w-full py-3 mt-3 rounded-xl text-sm font-bold disabled:opacity-60" style={{ background: T.accent, color: "#fff" }}>
-          {busy ? "جارٍ الدفع…" : autorenew ? `ادفع ${sar(amounts.dueTodaySar)} وفعّل التجديد التلقائي` : `ادفع ${sar(amounts.dueTodaySar)}`}
+          {busy ? "جارٍ الدفع…" : screen ? screen.payButton : `ادفع ${sar(amounts.dueTodaySar)}`}
         </button>
-        <p className="text-[10px] text-center leading-5 mt-2" style={{ color: T.muted }}>
+        <p data-testid="checkout-footnote" className="text-[10px] text-center leading-5 mt-2" style={{ color: T.muted }}>
           بيانات البطاقة تذهب مباشرة إلى بوابة ميسر، وما نحفظها عندنا. تصلك فاتورة ضريبية بعد إتمام العملية.
         </p>
       </div>

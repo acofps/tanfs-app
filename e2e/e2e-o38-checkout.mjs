@@ -43,18 +43,42 @@ try {
   await page.getByRole("button", { name: "حسابي" }).click(); await page.waitForTimeout(400);
   await page.getByRole("button", { name: "الملف الشخصي والإعدادات" }).click(); await page.waitForTimeout(900);
   await page.getByRole("button", { name: "اشترك الآن" }).click(); await page.waitForTimeout(900);
-  await page.getByRole("button", { name: "الاشتراك", exact: true }).click(); await page.waitForTimeout(1500);
+  /* ORD-0038-أ: نقرأ ما يظهر في الورقة من الصفحة نفسها، عنصراً عنصراً. */
+  const readSheet = async () => {
+    const two = async (id) => { const sp = page.locator(`[data-testid="${id}"] span`); return (await sp.count()) === 2 ? [await sp.nth(0).innerText(), await sp.nth(1).innerText()] : [null, null]; };
+    const [dueL, dueV] = await two("checkout-due-today"), [renL, renV] = await two("checkout-renews-at");
+    return {
+      title: await page.locator('[data-testid="checkout-title"]').innerText().catch(() => null), dueL, dueV, renL, renV,
+      button: await page.locator('[data-testid="checkout-pay"]').innerText().catch(() => null),
+      footnote: await page.locator('[data-testid="checkout-footnote"]').innerText().catch(() => null),
+      consentBox: await page.locator('[data-testid="checkout-consent-text"]').count(),
+      sheetText: await page.locator('[data-testid="checkout-sheet"]').innerText().catch(() => ""),
+    };
+  };
+  const openPlan = async (planName) => {
+    await page.getByRole("button", { name: new RegExp(planName) }).first().click(); await page.waitForTimeout(300);
+    await page.getByRole("button", { name: "الاشتراك", exact: true }).click(); await page.waitForTimeout(1500);
+  };
+
+  await openPlan("الباقة الشهرية");
+  const monthly = await readSheet();
+  await page.screenshot({ path: `${process.argv[2]}-checkout-monthly.png`, fullPage: true });
+  await page.getByRole("button", { name: "إغلاق" }).last().click(); await page.waitForTimeout(500);
+  await openPlan("الباقة السنوية");
+  const shown = await readSheet();
+  await page.screenshot({ path: `${process.argv[2]}-checkout.png`, fullPage: true });
 
   const sheet = page.locator('[data-testid="checkout-sheet"]');
   ok("C1 the subscribe button opens the in-app card form (no redirect to a hosted page)", await sheet.count() === 1 && page.url().startsWith(APP_ROOT));
-  const due = await page.locator('[data-testid="checkout-due-today"]').innerText().catch(() => "");
-  const ren = await page.locator('[data-testid="checkout-renews-at"]').innerText().catch(() => "");
   const amt = (t) => { const m = String(t).match(/(\d+(?:\.\d+)?)\s*(?:ريال|ر\.س)/); return m ? Number(m[1]) : NaN; };
-  const dueSar = amt(due), renSar = amt(ren);
-  ok("C2 both amounts shown before paying: «تدفع اليوم» and «يتجدد بـ» (same plan price, read exactly)", /تدفع اليوم/.test(due) && /يتجدد بـ/.test(ren) && dueSar > 0 && renSar === dueSar, `${due} | ${ren}`);
-  const shownConsent = await page.locator('[data-testid="checkout-consent-text"]').innerText().catch(() => "");
-  ok("C3 the consent line is on the page before the pay button, with the fixed-amount wording", /أوافق على أن يجدّد تنفس بحرية/.test(shownConsent) && /ثابت ما دامت موافقتي سارية/.test(shownConsent), shownConsent.slice(0, 80));
-  await page.screenshot({ path: `${process.argv[2]}-checkout.png`, fullPage: true });
+  const dueSar = amt(shown.dueV), renSar = amt(shown.renV);
+  ok("C2 both amounts stay on the sheet: «تدفع اليوم» and «يتجدد بـ» (same plan price, read exactly)", shown.dueL === "تدفع اليوم" && shown.renL === "يتجدد بـ" && dueSar > 0 && renSar === dueSar, JSON.stringify([shown.dueL, shown.dueV, shown.renL, shown.renV]));
+  ok("C2b the renewal line names the plan's real period: monthly «كل شهر», annual «كل سنة» (not «كل فترة»)",
+    monthly.renV === "29.00 ريال كل شهر" && shown.renV === "229.00 ريال كل سنة" && !/كل فترة/.test(monthly.sheetText + shown.sheetText), JSON.stringify([monthly.renV, shown.renV]));
+  const FOOTNOTE = "بيانات البطاقة تذهب مباشرة إلى بوابة ميسر، وما نحفظها عندنا. تصلك فاتورة ضريبية بعد إتمام العملية.";
+  ok("C3 🔴 the consent paragraph is gone (owner's decision); the pay-button text and the small line under it remain",
+    shown.consentBox === 0 && monthly.consentBox === 0 && !/أوافق|ثابت ما دامت/.test(shown.sheetText + monthly.sheetText)
+    && shown.button === `ادفع ${shown.dueV} وفعّل التجديد التلقائي` && shown.footnote === FOOTNOTE && monthly.footnote === FOOTNOTE, JSON.stringify([shown.button, shown.footnote]));
 
   await page.getByLabel("الاسم على البطاقة").fill("SARA TEST");
   await page.getByLabel("رقم البطاقة").fill("4111 1111 1111 1111");
@@ -84,7 +108,18 @@ try {
 
   const s = await apiLogin("user");
   const st = await j(await fetch(`${API}/api/billing/autorenew`, { headers: { Authorization: `Bearer ${s.accessToken}` } }));
-  ok("C12 🔴 the stored consent text = the line shown on the payment page, character for character", st.active === true && st.consent?.text === shownConsent && st.consent?.amountSar === renSar && moyasarReq?.body?.amount === Math.round(dueSar * 100), JSON.stringify(st.consent || {}).slice(0, 160));
+  /* ORD-0038-أ §3-3: المخزَّن سطراً بسطر بإزاء ما قُرئ من الشاشة. السطران الأول والأخير ليسا من الشاشة: رأس
+     السجلّ، والإحالة إلى الشروط التي يقول نصّها إنها لم تُعرض. */
+  const expected = [
+    "سجلّ ورقة الدفع — ما ظهر فيها للعميل عن الباقة والمبلغ والتجديد قبل أن يضغط زرّ الدفع، بنصّه حرفاً:",
+    `عنوان الورقة: ${shown.title}`, `${shown.dueL}: ${shown.dueV}`, `${shown.renL}: ${shown.renV}`, `الزرّ الذي ضغطه: ${shown.button}`,
+    "مرجع التفاصيل: شروط الاستخدام المنشورة على https://tanfs.net/terms.html — لم يُعرض نصّها ولا رابطها في ورقة الدفع.",
+  ];
+  const stored = String(st.consent?.text || "").split("\n");
+  console.log("MEASURE C12_line_by_line " + JSON.stringify(expected.map((e, i) => ({ screen: e, stored: stored[i] ?? null, same: e === stored[i] }))));
+  ok("C12 🔴 the stored consent_text = what the sheet showed, line by line (title, both amounts, the button pressed) + the terms reference; version 2026-12-v4",
+    st.active === true && st.consent?.version === "2026-12-v4" && stored.length === expected.length && expected.every((e, i) => e === stored[i])
+    && st.consent?.amountSar === renSar && moyasarReq?.body?.amount === Math.round(dueSar * 100), JSON.stringify(st.consent || {}).slice(0, 160));
 
   /* إيقاف ثم عودة من «حسابي» — منفصل عن «إنهاء الاشتراك بنهاية المدة». */
   ok("C13 stop-auto-renewal and end-subscription are two different controls", await page.locator('[data-testid="autorenew-stop"]').count() === 1 && await page.getByRole("button", { name: "إنهاء الاشتراك بنهاية المدة" }).count() === 1);
