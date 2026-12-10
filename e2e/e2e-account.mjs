@@ -25,7 +25,10 @@ try {
   await openProfile(page);
   await page.getByRole("button", { name: "إنهاء الاشتراك بنهاية المدة" }).click(); await page.waitForTimeout(300);
   const expl = await page.locator("body").innerText();
-  ok("S1 cancel explanation says there is no auto-charge and no refund", /ما فيه خصم تلقائي/.test(expl) && /ما يرجّع مبلغ/.test(expl));
+  /* KANAF-ORD-0038 §5-3: كان S1 يشترط «ما فيه خصم تلقائي» — نصّ صار كاذباً بالتجديد التلقائي وحُذف. يشترط الآن أن
+     الشرح يميّز الإنهاء عن إيقاف التجديد التلقائي، ولا تجديد ولا خصم بعده، ولا استرداد. */
+  ok("S1 cancel explanation: distinct from stopping auto-renewal, nothing renews or is charged after it, no refund",
+    /غير «إيقاف التجديد التلقائي»/.test(expl) && /ما يتجدّد ولا يُخصم شي بعده/.test(expl) && /ما يرجّع مبلغ/.test(expl) && !/ما فيه خصم تلقائي/.test(expl));
   await page.getByRole("button", { name: "تأكيد الإنهاء" }).click(); await page.waitForTimeout(1500);
   let t = await page.locator("body").innerText();
   await page.screenshot({ path: `${process.argv[2]}-canceled.png`, fullPage: true });
@@ -35,7 +38,9 @@ try {
   ok("S3 cancel state persists after reload (server is the source)", /ينتهي بنهاية المدة/.test(t) && /التراجع عن الإنهاء/.test(t));
   await page.getByRole("button", { name: "التراجع عن الإنهاء" }).click(); await page.waitForTimeout(1500);
   t = await page.locator("body").innerText();
-  ok("S4 reactivate returns to active with renewal date", /يتجدد في/.test(t) && !/التراجع عن الإنهاء/.test(t));
+  /* KANAF-ORD-0038 §5-4: بلا موافقة تجديد تلقائي سارية يُعرض «ينتهي في» لا «يتجدد في» (كان S4 يشترط «يتجدد في»). */
+  ok("S4 reactivate returns to active; with no auto-renew consent the date reads 'ينتهي في', not 'يتجدد في'",
+    /نشط/.test(t) && /ينتهي في/.test(t) && !/يتجدد في/.test(t) && !/التراجع عن الإنهاء/.test(t));
   await ctx.close();
 
   /* ---------- R15-03 ---------- */
