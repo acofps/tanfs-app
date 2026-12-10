@@ -1,5 +1,5 @@
 {
-  "_comment": "قائمة مجموعات E2E الافتراضية لـ run-all.mjs. approveContent = fixture معلن: اعتماد المحتوى ونشره في قاعدة هذا التشغيل المعزولة فقط (عبر test-support/fixture-sql.mjs والحارس).",
+  "_comment": "قائمة مجموعات E2E الافتراضية لـ run-all.mjs. approveContent = fixture معلن: اعتماد المحتوى ونشره في قاعدة هذا التشغيل المعزولة فقط (عبر test-support/fixture-sql.mjs والحارس). build = بناء ثانٍ من الرأس نفسه بإعداد e2e/vite.<build>.config.mjs (ORD-0038-ب: embedded-checkout = مفتاح EMBEDDED_CHECKOUT مقلوباً إلى true)؛ بلاه = البناء الافتراضي الذي يُنشر. serverEnv = متغيّرات خادم لهذه المجموعة وحدها.",
   "suites": [
     { "name": "e2e-r15-01" },
     { "name": "e2e-account" },
@@ -18,6 +18,8 @@
     { "name": "e2e-cons03-delete-paid" },
     { "name": "e2e-n01-pin-crisis" },
     { "name": "e2e-n02-holds" },
-    { "name": "e2e-o38-checkout", "serverEnv": { "AUTORENEW_ENABLED": "1", "PAYMENT_PUBLISHABLE_KEY": "pk_test_e2eonly", "INTEGRATIONS_ENC_KEY": "1111111111111111111111111111111111111111111111111111111111111111", "APP_BASE_URL": "{APP}" } }
+    { "name": "e2e-o38-checkout", "build": "embedded-checkout", "serverEnv": { "AUTORENEW_ENABLED": "1", "PAYMENT_PUBLISHABLE_KEY": "pk_test_e2eonly", "INTEGRATIONS_ENC_KEY": "1111111111111111111111111111111111111111111111111111111111111111", "APP_BASE_URL": "{APP}" } },
+    { "name": "e2e-o38b-hosted", "serverEnv": { "INTEGRATIONS_ENC_KEY": "1111111111111111111111111111111111111111111111111111111111111111", "APP_BASE_URL": "{APP}" } },
+    { "name": "e2e-o38b-hosted-autorenew", "serverEnv": { "AUTORENEW_ENABLED": "1", "INTEGRATIONS_ENC_KEY": "1111111111111111111111111111111111111111111111111111111111111111", "APP_BASE_URL": "{APP}" } }
   ]
 }

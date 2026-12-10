@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 // وضع المتجر — KANAF-ORD-0017 §5. يُحسب مرة واحدة قبل أول رسم (src/storeMode.js).
 import { STORE_MODE } from "./storeMode.js";
+import { EMBEDDED_CHECKOUT } from "./checkoutMode.js";
 
 /* Simple X (formerly Twitter) glyph — lucide has no X logo, and we avoid
    reproducing the official trademarked artwork, so this is a plain
@@ -1107,6 +1108,35 @@ function CheckoutSheet({ checkout, onClose }) {
   );
 }
 
+/* KANAF-ORD-0038-ب — ورقة الدفع والمفتاح مغلق (EMBEDDED_CHECKOUT = false): لا حقول بطاقة ولا ذكر للتجديد.
+   «تدفع اليوم» سعر الباقة نفسه الذي تُنشأ به الفاتورة على الخادم (plan.price_sar). الزرّ يشغّل مسار main
+   (onGo): ينشئ الفاتورة وينقل إلى صفحة ميسر المستضافة. التذييل نصّ main للمسار المستضاف حرفاً. */
+function HostedCheckoutSheet({ checkout, busy, onGo, onClose }) {
+  const T = useT();
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-4" style={{ background: "rgba(18,51,47,0.55)" }}>
+      <div data-testid="checkout-sheet" data-checkout-mode="hosted" className="w-full sm:max-w-md rounded-2xl p-5 max-h-[92vh] overflow-y-auto" style={{ background: T.surface }}>
+        <div className="flex items-center justify-between mb-3">
+          <h2 data-testid="checkout-title" className="font-bold text-base" style={{ color: T.ink }}>{`الدفع — ${checkout.planLabel}`}</h2>
+          <button onClick={onClose} disabled={busy} className="p-1.5 rounded-full" style={{ background: T.surfaceAlt }} aria-label="إغلاق"><X size={16} color={T.muted} /></button>
+        </div>
+        <div className="rounded-xl p-3 mb-3" style={{ background: T.surfaceAlt }}>
+          <div data-testid="checkout-due-today" className="flex items-center justify-between text-sm">
+            <span style={{ color: T.muted }}>تدفع اليوم</span>
+            <span className="font-extrabold" style={{ color: T.ink }}>{sar(checkout.amounts.dueTodaySar)}</span>
+          </div>
+        </div>
+        <button data-testid="checkout-pay" onClick={onGo} disabled={busy} className="w-full py-3 rounded-xl text-sm font-bold disabled:opacity-60" style={{ background: T.accent, color: "#fff" }}>
+          {busy ? "جارٍ التحويل لصفحة الدفع…" : "انتقل إلى صفحة الدفع"}
+        </button>
+        <p data-testid="checkout-footnote" className="text-[10px] text-center leading-5 mt-2" style={{ color: T.muted }}>
+          الدفع عبر بوابة ميسر، وتصلك فاتورة ضريبية بعد إتمام العملية.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 /* KANAF-ORD-0038 §5-2 — التجديد التلقائي في «حسابي ← الاشتراك». */
 function AutorenewPanel({ autorenew, subscription, busy, confirming, setConfirming, onStop, onStart }) {
   const T = useT();
@@ -1156,8 +1186,9 @@ function AutorenewPanel({ autorenew, subscription, busy, confirming, setConfirmi
           </button>
         </div>
       )}
-      {!autorenew.active && !autorenew.offer && (
-        <p className="text-[11px] mt-1.5" style={{ color: T.muted }}>
+      {/* ORD-0038-ب: والمفتاح مغلق لا تُحفظ بطاقة مع أي دفعة، فوعد «يُعرض عليك مع أول دفعة بالبطاقة» كاذب — لا يُعرض. */}
+      {!autorenew.active && !autorenew.offer && (card || EMBEDDED_CHECKOUT) && (
+        <p data-testid="autorenew-no-offer" className="text-[11px] mt-1.5" style={{ color: T.muted }}>
           {/* لا وعد غير صادق: العرض وحفظ البطاقة مع الدفعة الأولى لاشتراك جديد فقط، لا مع تجديد يُدفع والاشتراك ساري. */}
           {card ? "ما نقدر نفعّله لاشتراكك الحالي." : "يُعرض عليك مع أول دفعة بالبطاقة بعد نهاية اشتراكك الحالي."}
         </p>
@@ -12016,13 +12047,19 @@ export default function App() {
      (KANAF-ORD-0038 §1) — البطاقة تذهب من المتصفح إلى ميسر مباشرة.
      **لا يفعّل شيئاً هنا** — التفعيل يقع في الـwebhook وحده، لأن العودة
      من المتصفح ليست دليلاً على أن المال وصل.
-     طريق التراجع إلى الصفحة المستضافة (لم يُبنَ): احذف mode من الطلب، وأعد
-     window.location.href = r.data.checkoutUrl مكان setCheckout — الخادم ما زال يخدمه.
+     ORD-0038-ب: هذا كله خلف EMBEDDED_CHECKOUT (src/checkoutMode.js). والمفتاح مغلق تُفتح ورقة بلا حقول،
+     وزرّها مسار main المستضاف (startHostedCheckout).
    */
   const handleSubscribe = async (planId) => {
     // A2: حارس أخير ولو وصلها أحد من مسار لم يُخفَ — لا فاتورة ولا انتقال إلى صفحة الدفع.
     if (STORE_MODE) return;
     if (!user) { setAuthOpen(true); return; }
+    /* KANAF-ORD-0038-ب: المفتاح مغلق — ورقة الدفع تُفتح بلا نداء للخادم، وزرّها يشغّل startHostedCheckout أدناه. */
+    if (!EMBEDDED_CHECKOUT) {
+      const plan = plans.find((p) => p.id === planId);
+      setCheckout({ mode: "hosted", planId, planLabel: plan?.label || planId, amounts: { dueTodaySar: plan ? plan.chargeTotal : 0 } });
+      return;
+    }
     setSubscribeBusy(true);
     const r = await api("/api/payments/create-invoice", { method: "POST", body: { planId, mode: "embedded" }, auth: true });
     setSubscribeBusy(false);
@@ -12030,6 +12067,28 @@ export default function App() {
       setCheckout({ ...r.data, planLabel: plans.find((p) => p.id === planId)?.label || planId });
       return;
     }
+    addNotification(
+      "تعذّر بدء الدفع",
+      r.offline ? "ما قدرنا نتصل بالخادم. تأكد من اتصالك وحاول مرة ثانية."
+                : "صار خلل أثناء تجهيز صفحة الدفع. حاول بعد شوي.",
+      "warning"
+    );
+  };
+
+  /**
+     KANAF-ORD-0038-ب (المفتاح مغلق): مسار main للصفحة المستضافة كما هو — ينشئ فاتورة حقيقية على الخادم
+     ويوجّه لصفحة الدفع المستضافة لدى ميسر (Apple Pay أو بطاقة). **لا يفعّل شيئاً هنا** — التفعيل في الـwebhook وحده.
+   */
+  const startHostedCheckout = async (planId) => {
+    if (STORE_MODE) return;
+    setSubscribeBusy(true);
+    const r = await api("/api/payments/create-invoice", { method: "POST", body: { planId }, auth: true });
+    setSubscribeBusy(false);
+    if (r.ok && r.data.checkoutUrl) {
+      window.location.href = r.data.checkoutUrl;
+      return;
+    }
+    setCheckout(null);
     addNotification(
       "تعذّر بدء الدفع",
       r.offline ? "ما قدرنا نتصل بالخادم. تأكد من اتصالك وحاول مرة ثانية."
@@ -13148,7 +13207,9 @@ export default function App() {
               />
             </div>
           )}
-          {checkout && <CheckoutSheet checkout={checkout} onClose={() => setCheckout(null)} />}
+          {checkout && (checkout.mode === "hosted"
+            ? <HostedCheckoutSheet checkout={checkout} busy={subscribeBusy} onGo={() => startHostedCheckout(checkout.planId)} onClose={() => setCheckout(null)} />
+            : <CheckoutSheet checkout={checkout} onClose={() => setCheckout(null)} />)}
           {showPaywall && (
             <div className="fixed inset-0 z-50 overflow-y-auto" style={{ background: T.bg }}>
               <div className="max-w-md mx-auto p-4">

@@ -166,12 +166,35 @@ else {
 }
 if (!summary.build) { summary.expected.forEach((n) => (summary.suites[n] = { status: "NOT_RUN", executed: false, reason: "build failed or not attributable" })); await finishRun(1); }
 
+/* KANAF-ORD-0038-ب: مجموعة تطلب "build" في suites.json تُشغَّل على بناء ثانٍ من الرأس نفسه بإعداد vite معلن
+   (e2e/vite.<build>.config.mjs) — يُبنى مرة واحدة عند أول طلب. البناء الافتراضي أعلاه هو ما يُنشر. */
+const VARIANTS = {};
+function variantDist(variant) {
+  if (VARIANTS[variant] !== undefined) return VARIANTS[variant];
+  const cfg = path.join(E2E_DIR, `vite.${variant}.config.mjs`);
+  const out = path.join(RUN_DIR, "build", `dist-${variant}`);
+  VARIANTS[variant] = null;
+  if (!/^[a-z0-9-]+$/.test(variant) || !fs.existsSync(cfg)) { fail(`build variant ${variant}: no ${cfg}`); return null; }
+  log(`build variant ${variant} from app ${summary.heads.app.slice(0, 7)} with ${path.relative(APP_DIR, cfg)}`);
+  const b = spawnSync("npx", ["vite", "build", "--config", cfg, "--outDir", out, "--emptyOutDir"], { cwd: APP_DIR, env: { ...process.env, VITE_API_BASE: API }, encoding: "utf8", timeout: 300000 });
+  fs.writeFileSync(path.join(RUN_DIR, "build", `build-${variant}.log`), (b.stdout || "") + (b.stderr || ""));
+  if (b.status !== 0 || !fs.existsSync(path.join(out, "index.html"))) { fail(`build variant ${variant} failed (exit ${b.status})`); return null; }
+  const files = []; (function w(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); e.isDirectory() ? w(p) : files.push(p); } })(out);
+  const sums = files.sort().map((f) => `${sha256(f)}  ${path.relative(out, f)}`).join("\n") + "\n";
+  fs.writeFileSync(path.join(RUN_DIR, "build", `dist-${variant}.sha256`), sums);
+  (summary.build.variants ||= {})[variant] = { config: path.relative(APP_DIR, cfg), config_sha256: sha256(cfg), files: files.length, dist_sha256_of_list: crypto.createHash("sha256").update(sums).digest("hex") };
+  return (VARIANTS[variant] = out);
+}
+
 /* ---------- المجموعات ---------- */
 for (const s of plan) {
   if (interrupted) break;
   const name = s.name, rec = (summary.suites[name] = { status: "NOT_RUN", executed: false });
   const file = path.join(SUITE_DIR, `${name}.mjs`);
   if (s.unknown || !fs.existsSync(file)) { rec.status = "MISSING"; rec.reason = s.unknown ? "not in suites file" : `no ${file}`; fail(`${name}: ${rec.reason}`); continue; }
+  const suiteDist = s.build ? variantDist(s.build) : DIST;
+  if (!suiteDist) { rec.status = "SETUP_FAILED"; rec.reason = `build variant ${s.build} failed`; fail(`${name}: ${rec.reason}`); continue; }
+  if (s.build) rec.build = s.build;
   const purpose = `e2e-${RUN_ID}-${name}`.toLowerCase();
   const setupLog = path.join(RAW, `${name}.setup.log`);
   const baseEnv = { PATH: process.env.PATH, HOME: process.env.HOME, LANG: "C.UTF-8" };
@@ -193,7 +216,7 @@ for (const s of plan) {
   /* KANAF-ORD-0038: متغيّرات خادم لمجموعة بعينها من suites.json (serverEnv)، و{APP} يُستبدل بعنوان التطبيق. */
   for (const [k, v] of Object.entries(s.serverEnv || {})) srvEnv[k] = String(v).replaceAll("{APP}", APP.replace(/\/+$/, ""));
   const srv = startOwned(process.execPath, ["test-support/run-local-server.mjs"], { cwd: SERVER_DIR, env: srvEnv }, path.join(RAW, `${name}.server.log`));
-  const web = startOwned(process.execPath, [path.join(E2E_DIR, "serve-dist.mjs"), DIST, String(APP_PORT)], { cwd: E2E_DIR, env: baseEnv }, path.join(RAW, `${name}.app.log`));
+  const web = startOwned(process.execPath, [path.join(E2E_DIR, "serve-dist.mjs"), suiteDist, String(APP_PORT)], { cwd: E2E_DIR, env: baseEnv }, path.join(RAW, `${name}.app.log`));
   const notReady = await waitReady([`${API}/api/health`, `${APP}/`], [srv, web], READY_TIMEOUT);
   if (notReady) { rec.status = "SETUP_FAILED"; rec.reason = notReady; fail(`${name}: ${notReady}`); await stopOwned(); dropDb(purpose); continue; }
   if (s.approveContent) {
@@ -204,8 +227,9 @@ for (const s of plan) {
   /* المجموعة: سجل خام كامل (stdout + stderr معاً) بلا ترشيح */
   const rawFile = path.join(RAW, `${name}.log`);
   const suiteEnv = { ...baseEnv, ...dbEnv, KANAF_E2E_API: API, KANAF_E2E_APP: APP, KANAF_E2E_SEED: seedFile, KANAF_SERVER_DIR: SERVER_DIR, KANAF_APP_DIR: APP_DIR,
-    KANAF_E2E_RUN_DIR: path.join(RUN_DIR, "out"), KANAF_E2E_BUILD_REVISION: summary.build.revision };
+    KANAF_E2E_RUN_DIR: path.join(RUN_DIR, "out"), KANAF_E2E_BUILD_REVISION: summary.build.revision, KANAF_E2E_BUILD_VARIANT: s.build || "default" };
   if (process.env.KANAF_E2E_CHROMIUM) suiteEnv.KANAF_E2E_CHROMIUM = process.env.KANAF_E2E_CHROMIUM;
+  if (process.env.KANAF_E2E_PDF_CHROME) suiteEnv.KANAF_E2E_PDF_CHROME = process.env.KANAF_E2E_PDF_CHROME; // ORD-0038-ب: المجموعة تعرف إن كان الخادم يرسم الفاتورة
   if (process.env.PLAYWRIGHT_BROWSERS_PATH) suiteEnv.PLAYWRIGHT_BROWSERS_PATH = process.env.PLAYWRIGHT_BROWSERS_PATH;
   fs.mkdirSync(suiteEnv.KANAF_E2E_RUN_DIR, { recursive: true });
   log(`suite ${name}: run (timeout ${SUITE_TIMEOUT}s)`);
