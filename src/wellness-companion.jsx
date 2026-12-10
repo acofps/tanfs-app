@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useContext, createContext } from "react";
+import React, { useState, useRef, useEffect, useLayoutEffect, useContext, createContext } from "react";
 import {
   MessageCircle, ClipboardList, Activity, Phone, AlertTriangle,
   Send, Moon, BatteryMedium, Smile, ShieldAlert, ChevronLeft, Info, Loader2,
@@ -2461,49 +2461,76 @@ const SYSTEM_PROMPT = `أنت مساعد رقمي منظّم داخل تطبيق
 12. لو المحادثة بدأت من "بوصلة تنفس" (تقرير أسبوعي)، تذكّر: البوصلة ملاحظات إحصائية وصفية مبنية على بيانات المستخدم، مو تشخيص. لا تحوّل أي ارتباط ذكرته البوصلة إلى علاقة سببية مؤكدة. المستخدم هو الأقدر على معرفة إذا كانت الملاحظة تعكس تجربته الفعلية أو لا — لو قال إنها ما تعكس تجربته، لا تجادله ولا تصر إنها صحيحة.`;
 
 /* ------------------------------------------------------------
-   سند والكيبورد — KANAF-ORD-0035/4
+   سند والكيبورد — KANAF-ORD-0035/4، ثم KANAF-ORD-0036
    ------------------------------------------------------------
-   iOS Safari (وChrome أندرويد منذ 108) لا يصغّر الصفحة حين يظهر
-   الكيبورد: يصغر «المنظور المرئي» وحده، و70vh تبقى محسوبة على
-   الشاشة كاملة، فينزل سطر الكتابة وزرّ الإرسال تحت الكيبورد.
+   iOS Safari لا يصغّر الصفحة حين يظهر الكيبورد: يصغر «المنظور
+   المرئي» (visualViewport) وحده، و70vh تبقى محسوبة على الشاشة كاملة.
 
-   الحلّ هنا لسند وحده: ما دام حقل سند مركَّزاً وvisualViewport يقول
-   إن جزءاً من الشاشة مغطّى، يصير ارتفاع صندوق المحادثة = من أعلاه
-   إلى أسفل الجزء المرئي، فيجلس سطر الكتابة فوق الكيبورد مباشرة.
+   لماذا فشلت المحاولة الأولى على آيفون حقيقي: حقل سند كان 14px، وSafari
+   يكبّر الصفحة تلقائياً عند التركيز في أي حقل خطّه أقل من 16px (ما لم
+   يمنعه وسم viewport، ولا نمسّه). فصار visualViewport.scale ≈ 1.14،
+   والحلّ الأول يتنحّى عند أي تكبير، فبقي 70vh كما كان، والتكبير نفسه
+   يقصّ زرّ الإرسال من طرف الشاشة.
+
+   الحلّ الآن لسند وحده، وما دام حقله مركَّزاً والكيبورد ظاهراً:
+   1. خطّ حقل سند 16px، فلا يكبّر Safari أصلاً.
+   2. شاشة سند تُثبَّت على ما تراه العين: position:fixed، أعلاها عند
+      vv.offsetTop وارتفاعها vv.height (وعرضها وطرفها من vv كذلك)، فلا
+      يهمّ كم أزاح Safari الصفحة. الرسائل تُمرَّر داخل صندوقها.
+   3. الصفحة خلفها مقفلة عن التمرير، وعند الإغلاق أو مغادرة الشاشة تعود
+      أنماط <body> كما كانت حرفياً ويعود التمرير إلى حيث تركه المستخدم
+      لحظة لمس الحقل (قبل أن يزيح Safari الصفحة).
    خلاف ذلك (لا تركيز، لا كيبورد، تكبير بالإصبع، متصفّح بلا
    visualViewport) يبقى كل شيء كما كان: 70vh.
+   شريط التنقّل يختفي خلف الكيبورد أثناء الكتابة — مقبول بالأمر.
 
-   لا interactive-widget في وسم viewport (يغيّر سلوك الصفحة كلها،
-   وSafari لا يدعمه)، ولا مساس بشريط التنقّل ولا بـsafe-area ولا
-   بأي شاشة أخرى. والتحقق من كيبورد iOS حقيقي على المالك بعد النشر.
-
-   للتراجع: اجعل السطر التالي false.
+   للتراجع: اجعل السطر التالي false (يعود 70vh وخطّ 14px كما قبل ORD-0035).
    ------------------------------------------------------------ */
-const SANAD_KEYBOARD_FOLLOW = true;
+const SANAD_VIEWPORT_ANCHOR = true;
 const SANAD_KEYBOARD_MIN_COVER = 120; // أقل من هذا ليس كيبورداً (شريط عنوان يختفي مثلاً)
+const SANAD_LOCK_PROPS = ["position", "top", "left", "right", "width", "overflow"];
 
-function useSanadKeyboard(active, wrapRef) {
+function useSanadViewportAnchor(active) {
   const [box, setBox] = useState(null); // null = التخطيط المعتاد (70vh)
-  useEffect(() => {
+  // layout effect: يُقرأ موضع المستخدم في نفس لحظة التركيز، قبل أي إزاحة من Safari.
+  useLayoutEffect(() => {
     const vv = typeof window !== "undefined" ? window.visualViewport : null;
-    if (!SANAD_KEYBOARD_FOLLOW || !active || !vv) { setBox(null); return undefined; }
+    if (!SANAD_VIEWPORT_ANCHOR || !active || !vv) { setBox(null); return undefined; }
+    const userX = window.scrollX, userY = window.scrollY;
+    const body = document.body.style;
+    let saved = null; // أنماط <body> قبل القفل، كما هي حرفياً
+    const lock = () => {
+      if (saved) return;
+      saved = SANAD_LOCK_PROPS.map((k) => [k, body.getPropertyValue(k), body.getPropertyPriority(k)]);
+      const y = window.scrollY;
+      body.position = "fixed"; body.top = `-${y}px`; body.left = "0"; body.right = "0"; body.width = "100%"; body.overflow = "hidden";
+    };
+    const unlock = () => {
+      if (!saved) return;
+      saved.forEach(([k, v, p]) => (v ? body.setProperty(k, v, p) : body.removeProperty(k)));
+      if (!document.body.getAttribute("style")) document.body.removeAttribute("style");
+      saved = null;
+      window.scrollTo(userX, userY);
+    };
     const update = () => {
-      const el = wrapRef.current;
-      // المنظور التخطيطي لا يتغيّر بالكيبورد في iOS ولا في Chrome الحديث؛ المرئي وحده يصغر.
+      // المنظور التخطيطي لا يتغيّر بالكيبورد؛ المرئي وحده يصغر.
       const covered = Math.max(window.innerHeight, document.documentElement.clientHeight) - vv.height;
-      if (!el || vv.scale > 1.01 || covered < SANAD_KEYBOARD_MIN_COVER) { setBox((b) => (b ? null : b)); return; }
-      // getBoundingClientRect وoffsetTop كلاهما بالنسبة إلى المنظور التخطيطي.
-      const height = Math.max(160, Math.round(vv.offsetTop + vv.height - el.getBoundingClientRect().top));
-      setBox((b) => (b && b.height === height ? b : { height }));
+      if (vv.scale > 1.01 || covered < SANAD_KEYBOARD_MIN_COVER) { unlock(); setBox((b) => (b ? null : b)); return; }
+      lock();
+      const next = { top: Math.round(vv.offsetTop), left: Math.round(vv.offsetLeft), width: Math.round(vv.width), height: Math.round(vv.height) };
+      setBox((b) => (b && b.top === next.top && b.left === next.left && b.width === next.width && b.height === next.height ? b : next));
     };
     update();
     vv.addEventListener("resize", update);
     vv.addEventListener("scroll", update);
     window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
     return () => {
       vv.removeEventListener("resize", update);
       vv.removeEventListener("scroll", update);
       window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      unlock();
     };
   }, [active]);
   return box;
@@ -2517,17 +2544,21 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const endRef = useRef(null);
-  const wrapRef = useRef(null);
   const listRef = useRef(null);
   const [inputFocused, setInputFocused] = useState(false);
-  const kb = useSanadKeyboard(inputFocused, wrapRef);
+  const kb = useSanadViewportAnchor(inputFocused);
 
   useEffect(() => {
     /* والكيبورد ظاهر يُمرَّر صندوق الرسائل وحده: scrollIntoView يمرّر الصفحة
-       أيضاً فقد يدفع سطر الكتابة تحت الكيبورد من جديد. */
+       المقفلة خلف سند. */
     if (kb && listRef.current) { listRef.current.scrollTop = listRef.current.scrollHeight; return; }
     endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, loading, kb?.height]);
+  }, [messages, loading]);
+  /* تغيّر حجم الشاشة المثبّتة: آخر رسالة تبقى ظاهرة. وعند فكّ التثبيت لا
+     يُمرَّر شيء، كي يبقى تمرير الصفحة حيث أعاده الخطّاف. */
+  useEffect(() => {
+    if (kb && listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+  }, [kb?.height, kb?.top]);
 
   const send = async () => {
     const text = input.trim();
@@ -2595,7 +2626,15 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
   };
 
   return (
-    <div ref={wrapRef} data-testid="sanad-chat" className="flex flex-col md:max-w-2xl md:mx-auto md:w-full" style={{ height: kb ? `${kb.height}px` : "70vh" }}>
+    <div
+      data-testid="sanad-chat"
+      className="flex flex-col md:max-w-2xl md:mx-auto md:w-full"
+      /* مثبّتة على المنظور المرئي فوق ما قد يطفو (z-30 واتساب، وشريط التنقّل) وتحت اللوحات الملء (z-50). */
+      style={kb ? {
+        position: "fixed", top: kb.top, left: kb.left, width: kb.width, height: kb.height, maxWidth: "none", margin: 0, zIndex: 40,
+        background: T.bg, padding: "max(8px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px))",
+      } : { height: "70vh" }}
+    >
       <div ref={listRef} className="flex-1 overflow-y-auto space-y-1 pb-3 pr-1">
         {messages.map((m, i) => (
           <div key={i} className={`flex flex-col ${m.role === "user" ? "items-start" : "items-end"} mb-2`}>
@@ -2641,8 +2680,7 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
       <div
         data-testid="sanad-composer"
         className="flex items-center gap-2 pt-2 border-t"
-        /* فوق الكيبورد يُرسم السطر فوق ما قد يطفو عنده (z-30 واتساب، وشريط التنقّل) وتحت اللوحات الملء (z-50). */
-        style={kb ? { borderColor: T.surfaceAlt, position: "relative", zIndex: 40, background: T.bg, paddingBottom: 6 } : { borderColor: T.surfaceAlt }}
+        style={{ borderColor: T.surfaceAlt }}
       >
         <input
           value={input}
@@ -2652,7 +2690,8 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
           onBlur={() => setInputFocused(false)}
           placeholder="اكتب رسالتك..."
           className="flex-1 text-sm p-3 rounded-xl outline-none"
-          style={{ background: T.surfaceAlt, color: T.ink }}
+          /* 16px: أقل منها يكبّر Safari الصفحة عند التركيز فيقصّ زرّ الإرسال. */
+          style={SANAD_VIEWPORT_ANCHOR ? { background: T.surfaceAlt, color: T.ink, fontSize: 16 } : { background: T.surfaceAlt, color: T.ink }}
         />
         <button
           onClick={send}
