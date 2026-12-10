@@ -12763,7 +12763,10 @@ export default function App() {
               onSaveProfile={saveProfile}
               onUploadPhoto={uploadPhoto}
               onDeleteAccount={async (password) => { const r = await deleteAccount(password); if (r.ok) setProfileOpen(false); return r; }}
-              onExportData={exportMyData}
+              /* «تنزيل نسخة من بياناتي» أُخفي من الواجهة فقط — KANAF-ORD-0035/2.
+                 الكتلة في ProfileScreen والدالة exportMyData ونقطة الخادم
+                 /api/me/export باقية كما هي، لتُلبّى طلبات النسخة يدوياً عند الطلب.
+                 للتراجع: أعد هذا السطر وحده ← onExportData={exportMyData} */
               onCancelSubscription={cancelSubscription}
               onReactivateSubscription={reactivateSubscription}
               onLogout={() => { setProfileOpen(false); logout(); }}

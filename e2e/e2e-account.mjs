@@ -44,17 +44,22 @@ try {
   await page.locator("textarea").first().fill("ملاحظة-تصدير-E2E");
   await page.getByRole("button", { name: "حفظ اليوم" }).click(); await page.waitForTimeout(1200);
   await openProfile(page);
-  await page.getByRole("button", { name: "تنزيل نسخة من بياناتي" }).click();
-  await page.locator('input[type=password]').first().fill("wrong-password-1");
-  await page.getByRole("button", { name: "تنزيل", exact: true }).click(); await page.waitForTimeout(1200);
-  ok("X1 wrong password → clear message, no file", await page.getByText("كلمة المرور غير صحيحة.").count() === 1);
-  await page.locator('input[type=password]').first().fill(seed.user.password);
-  const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 10000 }), page.getByRole("button", { name: "تنزيل", exact: true }).click()]);
-  const p = `${process.argv[2]}-export.json`; await dl.saveAs(p);
-  const data = JSON.parse(fs.readFileSync(p, "utf8"));
-  ok("X2 downloaded export is the user's own data incl. today's note", data.format === "kanaf-user-export" && JSON.stringify(data).includes("ملاحظة-تصدير-E2E") && data.sections.profile[0].email === seed.user.email);
-  ok("X3 export contains no other user's email", !JSON.stringify(data).includes(seed.user2.email));
-  fs.unlinkSync(p);
+  /* ORD-0035/2: the button is hidden from the UI only. X0 proves it is gone
+     (and that its neighbours stay); X1–X3 keep proving the server export that
+     remains for manual copy requests, by calling /api/me/export directly. */
+  await page.screenshot({ path: `${process.argv[2]}-profile-no-export.png`, fullPage: true });
+  t = await page.locator("body").innerText();
+  ok("X0 «تنزيل نسخة من بياناتي» is absent from the profile; «حذف الحساب» is still there",
+    await page.getByRole("button", { name: "تنزيل نسخة من بياناتي" }).count() === 0 && !t.includes("تنزيل نسخة من بياناتي")
+    && await page.getByRole("button", { name: "حذف الحساب" }).count() === 1);
+  const xs = await apiLogin("user");
+  const exp = (password) => fetch(`${API}/api/me/export`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${xs.accessToken}` }, body: JSON.stringify({ password }) });
+  const bad = await exp("wrong-password-1");
+  ok("X1 wrong password → server refuses (invalid_password), no file", bad.status !== 200 && (await bad.json()).error === "invalid_password");
+  const good = await exp(seed.user.password);
+  const data = good.status === 200 ? await good.json() : {};
+  ok("X2 server export (kept for manual requests) is the user's own data incl. today's note", data.format === "kanaf-user-export" && JSON.stringify(data).includes("ملاحظة-تصدير-E2E") && data.sections?.profile?.[0]?.email === seed.user.email);
+  ok("X3 export contains no other user's email", good.status === 200 && !JSON.stringify(data).includes(seed.user2.email));
 
   /* ---------- R15-02 ---------- */
   await page.getByRole("button", { name: "حذف الحساب" }).click(); await page.waitForTimeout(300);
