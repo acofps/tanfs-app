@@ -398,6 +398,9 @@ function authErrorMessage(r) {
     expired: "الكود انتهت صلاحيته. اطلب كود جديد.",
     too_many_attempts: "حاولت مرات كثيرة. اطلب كود جديد.",
     no_active_code: "ما فيه كود فعّال. اطلب كود جديد.",
+    // KANAF-ORD-0042 §1: الكود مربوط بكلمة المرور التي طُلب بها. لا يصل هذا الرد إلا من معه الكود.
+    password_mismatch: "هذا الكود طُلب بكلمة مرور غير اللي كتبتها. اطلب كود جديد من «إعادة إرسال الكود» وأكّد بكلمة مرورك.",
+    password_required: "اكتب كلمة المرور اللي سجّلت بها ثم أكّد.",
     cooldown: "انتظر شوي قبل ما تطلب كود جديد.",
     too_many_requests: "محاولات كثيرة. انتظر شوي وحاول مرة ثانية.",
     account_locked: "الحساب مقفل مؤقتاً بسبب محاولات كثيرة. جرّب بعد ربع ساعة.",
@@ -3180,12 +3183,13 @@ function AuthScreen({ onAuth }) {
     setErr(authErrorMessage(r));
   };
 
-  // إعادة الإرسال تستخدم مسارها الخاص، لا إعادة تسجيل: إعادة
-  // التسجيل تكتب الصف من جديد، وهذا يمسح كلمة المرور المختارة أولاً.
+  // إعادة الإرسال تستخدم مسارها الخاص، لا إعادة تسجيل، وترسل كلمة المرور المكتوبة ليُربط بها
+  // الكود الجديد (KANAF-ORD-0042 §1).
   const resendOnly = async () => {
     setSendingCode(true);
     setErr("");
-    const r = await api("/api/auth/resend-code", { method: "POST", body: { email: email.trim() } });
+    // KANAF-ORD-0042 §1: الكود الجديد يُربط بكلمة المرور المكتوبة — فيؤكّد بها صاحبها وحده.
+    const r = await api("/api/auth/resend-code", { method: "POST", body: { email: email.trim(), password } });
     setSendingCode(false);
     if (r.ok) setSentCode("sent"); else setErr(authErrorMessage(r));
   };
@@ -3243,7 +3247,8 @@ function AuthScreen({ onAuth }) {
     setErr("");
     const r = await api("/api/auth/verify-email", {
       method: "POST",
-      body: { email: email.trim(), code: codeInput },
+      // KANAF-ORD-0042 §1: الخادم لا يقبل الكود إلا مع كلمة المرور التي أُرسل معها.
+      body: { email: email.trim(), code: codeInput, password },
     });
     setVerifyingCode(false);
 
