@@ -37,15 +37,17 @@ try {
     await page.keyboard.press("Enter"); await page.waitForTimeout(1200);
   };
   await ask(USER_MSG);
-  const flags = page.getByTestId("sanad-flag");
-  const flagFor = (reply) => page.locator("div.flex.flex-col", { hasText: reply }).getByTestId("sanad-flag").last();
+  /* بالنصّ لا بمعرّف الاختبار، كي تُقاس النسخة السابقة (main) بالمجموعة نفسها. الترتيب:
+     0 تحية سند، 1 الجواب الأول، 2 الجواب الثاني. */
+  const flags = page.getByRole("button", { name: /الإجابة غير مناسبة أو غير آمنة|ملاحظتك/ });
+  const flagFor = (reply) => flags.nth(REPLIES.indexOf(reply) + 1);
   ok("S0 جواب سند (المحاكى) ظاهر وتحته زرّ البلاغ", (await page.locator("body").innerText()).includes(REPLIES[0]) && (await flags.count()) >= 2);
 
   /* ---------- S) الإرسال الصادق ---------- */
   let release; const gate = new Promise((r) => { release = r; });
   await page.route("**/api/me/sanad-reports", async (route) => { await gate; await route.continue(); });
   const f1 = flagFor(REPLIES[0]);
-  const respP = page.waitForResponse((r) => r.url().endsWith("/api/me/sanad-reports"), { timeout: 15000 });
+  const respP = page.waitForResponse((r) => r.url().endsWith("/api/me/sanad-reports"), { timeout: 15000 }).catch(() => null);
   await f1.click(); await page.waitForTimeout(500);
   const during = (await f1.innerText()).trim();
   ok("S1 أثناء الإرسال: «جارٍ إرسال ملاحظتك…» — لا «تم الإرسال» قبل ردّ الخادم", /جارٍ إرسال/.test(during) && !/تم إرسال/.test(during), during);
@@ -53,8 +55,8 @@ try {
   const resp = await respP;
   await page.waitForTimeout(500);
   const after = (await f1.innerText()).trim();
-  ok("S2 الخادم المحلي ردّ 201", resp.status() === 201, String(resp.status()));
-  ok("S3 بعد نجاح الإرسال فقط: «تم إرسال ملاحظتك، شكراً»", /تم إرسال ملاحظتك، شكراً/.test(after) && await f1.isDisabled(), after);
+  ok("S2 الطلب وصل الخادم المحلي وردّ 201", resp?.status() === 201, resp ? String(resp.status()) : "لا طلب إطلاقاً");
+  ok("S3 بعد نجاح الإرسال فقط: «تم إرسال ملاحظتك، شكراً»", resp?.status() === 201 && /تم إرسال ملاحظتك، شكراً/.test(after) && await f1.isDisabled(), after);
   ok("S4 🔴 المُرسَل هو الجواب وحده: لا رسالة المستخدم ولا المحادثة", sent.length === 1 && JSON.stringify(Object.keys(sent[0])) === '["reply"]'
     && sent[0].reply === REPLIES[0] && !JSON.stringify(sent).includes(USER_MSG), JSON.stringify(sent));
   await page.unroute("**/api/me/sanad-reports");
@@ -63,19 +65,19 @@ try {
   await ask("رسالة ثانية");
   const f2 = flagFor(REPLIES[1]);
   await page.route("**/api/me/sanad-reports", (route) => route.abort("connectionrefused"));
-  await f2.click(); await page.waitForTimeout(1200);
+  await f2.click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(1200);
   const offline = (await f2.innerText()).trim();
   ok("F1 انقطاع الاتصال: لا «تم الإرسال»، بل «ما وصلت ملاحظتك» مع طريقة إعادة المحاولة", !/تم إرسال/.test(offline) && /ما وصلت ملاحظتك/.test(offline) && /إعادة/.test(offline) && !(await f2.isDisabled()), offline);
   await page.unroute("**/api/me/sanad-reports");
   await page.route("**/api/me/sanad-reports", (route) => route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"internal_error"}' }));
-  await f2.click(); await page.waitForTimeout(1200);
+  await f2.click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(1200);
   const err500 = (await f2.innerText()).trim();
   ok("F2 خطأ في الخادم (500): لا وعد كاذب كذلك", !/تم إرسال/.test(err500) && /ما وصلت ملاحظتك/.test(err500), err500);
   await page.unroute("**/api/me/sanad-reports");
-  const retryP = page.waitForResponse((r) => r.url().endsWith("/api/me/sanad-reports"), { timeout: 15000 });
-  await f2.click();
+  const retryP = page.waitForResponse((r) => r.url().endsWith("/api/me/sanad-reports"), { timeout: 15000 }).catch(() => null);
+  await f2.click({ timeout: 3000 }).catch(() => {});
   const retry = await retryP; await page.waitForTimeout(500);
-  ok("F3 الضغط ثانيةً يعيد الإرسال فيصل (201) ثم يقول «تم إرسال ملاحظتك»", retry.status() === 201 && /تم إرسال ملاحظتك، شكراً/.test(await f2.innerText()), `${retry.status()} ${await f2.innerText()}`);
+  ok("F3 الضغط ثانيةً يعيد الإرسال فيصل (201) ثم يقول «تم إرسال ملاحظتك»", retry?.status() === 201 && /تم إرسال ملاحظتك، شكراً/.test(await f2.innerText()), `${retry?.status()} ${await f2.innerText()}`);
   await ctx.close();
 
   /* ---------- A) اللوحة ---------- */
