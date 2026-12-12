@@ -398,6 +398,9 @@ function authErrorMessage(r) {
     expired: "الكود انتهت صلاحيته. اطلب كود جديد.",
     too_many_attempts: "حاولت مرات كثيرة. اطلب كود جديد.",
     no_active_code: "ما فيه كود فعّال. اطلب كود جديد.",
+    // KANAF-ORD-0042 §1: الكود مربوط بكلمة المرور التي طُلب بها. لا يصل هذا الرد إلا من معه الكود.
+    password_mismatch: "هذا الكود طُلب بكلمة مرور غير اللي كتبتها. اطلب كود جديد من «إعادة إرسال الكود» وأكّد بكلمة مرورك.",
+    password_required: "اكتب كلمة المرور اللي سجّلت بها ثم أكّد.",
     cooldown: "انتظر شوي قبل ما تطلب كود جديد.",
     too_many_requests: "محاولات كثيرة. انتظر شوي وحاول مرة ثانية.",
     account_locked: "الحساب مقفل مؤقتاً بسبب محاولات كثيرة. جرّب بعد ربع ساعة.",
@@ -2773,6 +2776,9 @@ function useSanadViewportAnchor(active) {
   return active ? box : null;
 }
 
+/* KANAF-ORD-0042 §2: نصوص زرّ البلاغ لكل حالة. «تم الإرسال» لا يظهر إلا بعد ردّ الخادم بالنجاح. */
+const FLAG_LABEL = { sending: "جارٍ إرسال ملاحظتك…", sent: "تم إرسال ملاحظتك، شكراً" };
+
 function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContext, initialAssistantMessage }) {
   const T = useT();
   const [messages, setMessages] = useState([
@@ -2784,6 +2790,26 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
   const listRef = useRef(null);
   const [inputFocused, setInputFocused] = useState(false);
   const kb = useSanadViewportAnchor(inputFocused);
+
+  /* KANAF-ORD-0042 §2 (AP-3): بلاغ «الإجابة غير مناسبة أو غير آمنة» يُرسل فعلاً إلى الخادم،
+     ولا يقول «تم إرسال ملاحظتك» إلا بعد نجاح الإرسال. كان يغيّر حالة محلية ويَعِد ولا يصل شيء.
+     يُرسل نصّ جواب سند وحده — لا رسالة المستخدم ولا المحادثة. وإن فشل: نصّ يقول ما حدث،
+     والزرّ نفسه يعيد المحاولة (الخادم يجعل البلاغ المكرّر صفّاً واحداً). */
+  const reportReply = async (i) => {
+    const target = messages[i];
+    if (!target || target.role !== "assistant" || target.flag === "sending" || target.flag === "sent") return;
+    const mark = (flag) => setMessages((all) => all.map((x, j) => (j === i ? { ...x, flag } : x)));
+    mark("sending");
+    let r;
+    try { r = await api("/api/me/sanad-reports", { method: "POST", body: { reply: target.text }, auth: true }); }
+    catch { r = { ok: false, offline: true }; }
+    if (r && r.ok) { mark("sent"); return; }
+    const failed = !r || r.offline ? "ما وصلت ملاحظتك — تأكد من الاتصال واضغط هنا لإعادة الإرسال"
+      : r.status === 429 ? "ما وصلت ملاحظتك: أرسلت ملاحظات كثيرة اليوم. اضغط هنا لإعادة المحاولة لاحقاً"
+      : r.status === 401 ? "ما وصلت ملاحظتك: انتهت جلستك. سجّل دخولك ثم اضغط هنا"
+      : "ما وصلت ملاحظتك — اضغط هنا لإعادة الإرسال";
+    mark({ failed });
+  };
 
   useEffect(() => {
     /* والكيبورد ظاهر يُمرَّر صندوق الرسائل وحده: scrollIntoView يمرّر الصفحة
@@ -2886,12 +2912,14 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
             </div>
             {m.role === "assistant" && (
               <button
-                onClick={() => setMessages((all) => all.map((x, j) => (j === i ? { ...x, flagged: true } : x)))}
-                className="flex items-center gap-1 mt-1 text-[10px] md:text-xs md:min-h-[44px]"
-                style={{ color: m.flagged ? T.crisis : T.muted }}
-                disabled={m.flagged}
+                data-testid="sanad-flag"
+                onClick={() => reportReply(i)}
+                className="flex items-center gap-1 mt-1 text-[10px] md:text-xs md:min-h-[44px] text-right"
+                style={{ color: m.flag ? T.crisis : T.muted }}
+                disabled={m.flag === "sending" || m.flag === "sent"}
+                aria-live="polite"
               >
-                <Flag size={10} /> {m.flagged ? "تم إرسال ملاحظتك، شكراً" : "الإجابة غير مناسبة أو غير آمنة"}
+                <Flag size={10} /> {FLAG_LABEL[m.flag] || (m.flag && m.flag.failed) || "الإجابة غير مناسبة أو غير آمنة"}
               </button>
             )}
             {m.role === "assistant" && onOpenCbtTool && CBT_TOOLS.find((t) => m.text.includes(t.title)) && (
@@ -3180,12 +3208,13 @@ function AuthScreen({ onAuth }) {
     setErr(authErrorMessage(r));
   };
 
-  // إعادة الإرسال تستخدم مسارها الخاص، لا إعادة تسجيل: إعادة
-  // التسجيل تكتب الصف من جديد، وهذا يمسح كلمة المرور المختارة أولاً.
+  // إعادة الإرسال تستخدم مسارها الخاص، لا إعادة تسجيل، وترسل كلمة المرور المكتوبة ليُربط بها
+  // الكود الجديد (KANAF-ORD-0042 §1).
   const resendOnly = async () => {
     setSendingCode(true);
     setErr("");
-    const r = await api("/api/auth/resend-code", { method: "POST", body: { email: email.trim() } });
+    // KANAF-ORD-0042 §1: الكود الجديد يُربط بكلمة المرور المكتوبة — فيؤكّد بها صاحبها وحده.
+    const r = await api("/api/auth/resend-code", { method: "POST", body: { email: email.trim(), password } });
     setSendingCode(false);
     if (r.ok) setSentCode("sent"); else setErr(authErrorMessage(r));
   };
@@ -3243,7 +3272,8 @@ function AuthScreen({ onAuth }) {
     setErr("");
     const r = await api("/api/auth/verify-email", {
       method: "POST",
-      body: { email: email.trim(), code: codeInput },
+      // KANAF-ORD-0042 §1: الخادم لا يقبل الكود إلا مع كلمة المرور التي أُرسل معها.
+      body: { email: email.trim(), code: codeInput, password },
     });
     setVerifyingCode(false);
 
