@@ -1,7 +1,7 @@
 /* E2E — KANAF-ORD-0002 B-04: لا «تم الحفظ» قبل تأكيد الخادم، وسبب ظاهر وإعادة آمنة عند الفشل.
    الأعطال تُحقن داخل المتصفح (page.route) على خادم محلي وقاعدة معزولة:
    offline · timeout · 401 · 403 · 400 · 500 · ضياع الرد بعد وصول الكتابة،
-   على التسجيل اليومي والاستبيان والدفتر والرحلة وتمرين أدوات كنف.
+   على التسجيل اليومي والاستبيان والدفتر والرحلة وتمرين أدوات تنفس.
    fixture معلن: المحتوى في القاعدة المعزولة يُعتمد قبل التشغيل (up.sh + UPDATE content_items). */
 import { launch, newPage, login, API, blocked, finish } from "./lib.mjs";
 const R = []; const ok = (l, c, x = "") => { R.push([l, !!c, x]); console.log(`${c ? "PASS" : "FAIL"}  ${l}${!c && x ? "  (" + x + ")" : ""}`); };
@@ -35,7 +35,7 @@ const fillScreening = async (page) => {
   await page.getByRole("button", { name: "عرض النتيجة", exact: true }).click();
 };
 const finishCheckThought = async (page) => {
-  await goTools(page, /أدوات كنف/);
+  await goTools(page, /أدوات تنفس/);
   await page.getByRole("button", { name: /فكرة تزعجني/ }).first().click(); await page.waitForTimeout(500);
   await page.getByRole("button", { name: "ابدأ" }).click(); await page.waitForTimeout(400);
   for (let i = 0; i < 5; i++) {
@@ -101,29 +101,29 @@ try {
 
   /* ---- الدفتر: 401 ثم إعادة ---- */
   await routeOnce(page, "**/api/me/notebooks", "POST", (route) => route.fulfill({ status: 401, contentType: "application/json", body: '{"error":"invalid_token"}' }));
-  await goTools(page, /دفاتر كنف/);
+  await goTools(page, /دفاتر تنفس/);
   await page.getByRole("button", { name: /ما الذي أحتاجه الآن؟/ }).first().click(); await issue(page).waitFor({ timeout: 5000 });
   ok("N1 401 → «انتهت جلستك» with retry; nothing created", /انتهت جلستك/.test(await issueText(page)) && await count(page, "/api/me/notebooks", "entries") === 0, await issueText(page));
   await page.unroute("**/api/me/notebooks");
   await page.getByTestId("sync-retry").click(); await page.waitForTimeout(1200);
   ok("N2 retry creates exactly one notebook entry", await count(page, "/api/me/notebooks", "entries") === 1 && await issue(page).count() === 0);
 
-  /* ---- تمرين أدوات كنف: 403 بلا إعادة ---- */
+  /* ---- تمرين أدوات تنفس: 403 بلا إعادة ---- */
   await routeOnce(page, "**/api/me/cbt-sessions", "POST", (route) => route.fulfill({ status: 403, contentType: "application/json", body: '{"error":"content_not_published"}' }));
   await finishCheckThought(page); await issue(page).waitFor({ timeout: 5000 });
   ok("C1 403 → «غير متاح لحسابك» and no retry button (retrying cannot help)", /غير متاح لحسابك/.test(await issueText(page)) && await page.getByTestId("sync-retry").count() === 0, await issueText(page));
   { const ib = await inbox(page); const n = await count(page, "/api/me/cbt-sessions", "sessions");
-    ok("C2 no «تم حفظ تمرين» notice and nothing on the server", !/تم حفظ تمرين أدوات كنف/.test(ib) && n === 0, `n=${n} notice=${/تم حفظ تمرين/.test(ib)}`); }
+    ok("C2 no «تم حفظ تمرين» notice and nothing on the server", !/تم حفظ تمرين أدوات تنفس/.test(ib) && n === 0, `n=${n} notice=${/تم حفظ تمرين/.test(ib)}`); }
   await page.unroute("**/api/me/cbt-sessions");
   await page.getByRole("button", { name: "إخفاء" }).first().click();
   await finishCheckThought(page); await page.waitForTimeout(1500);
   { const n = await count(page, "/api/me/cbt-sessions", "sessions"); const ib = await inbox(page);
-    ok("C3 normal completion: saved once, notice after confirmation", n === 1 && /تم حفظ تمرين أدوات كنف/.test(ib) && await issue(page).count() === 0, `n=${n} notice=${/تم حفظ تمرين/.test(ib)} issue=${await issueText(page)}`); }
+    ok("C3 normal completion: saved once, notice after confirmation", n === 1 && /تم حفظ تمرين أدوات تنفس/.test(ib) && await issue(page).count() === 0, `n=${n} notice=${/تم حفظ تمرين/.test(ib)} issue=${await issueText(page)}`); }
 
   /* ---- الرحلة: 400 validation ---- */
   await routeOnce(page, "**/api/me/journeys", "POST", (route) => route.fulfill({ status: 400, contentType: "application/json", body: '{"error":"invalid_journey"}' }));
   await page.getByRole("button", { name: "مساري" }).first().click(); await page.waitForTimeout(400);
-  await page.getByRole("button", { name: /رحلات كنف/ }).first().click(); await page.waitForTimeout(600);
+  await page.getByRole("button", { name: /رحلات تنفس/ }).first().click(); await page.waitForTimeout(600);
   await page.getByRole("button", { name: /^استعادة النشاط/ }).first().click(); await page.waitForTimeout(500);
   await page.getByRole("button", { name: "ابدأ الرحلة" }).last().click(); await page.waitForTimeout(500);
   await page.locator("textarea:visible, input:visible:not([type=range])").first().fill("أرجع أتحرك");

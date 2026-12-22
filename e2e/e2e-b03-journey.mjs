@@ -12,7 +12,7 @@ const server = (page) => page.evaluate(async ([api]) => {
 const sStatus = async (page) => ((await server(page)).enrollments || []).find((e) => e.journey_key === KEY)?.status;
 const openJourney = async (page) => {
   await page.getByRole("button", { name: "مساري", exact: true }).first().click(); await page.waitForTimeout(400);
-  await page.getByRole("button", { name: /رحلات كنف/ }).first().click(); await page.waitForTimeout(700);
+  await page.getByRole("button", { name: /رحلات تنفس/ }).first().click(); await page.waitForTimeout(700);
   await page.getByRole("button", { name: /^استعادة النشاط/ }).first().click(); await page.waitForTimeout(700);
 };
 const inbox = async (page) => {
@@ -44,7 +44,7 @@ try {
   /* إعادة الدخول */
   await page.reload(); await page.waitForTimeout(2500);
   await page.getByRole("button", { name: "مساري", exact: true }).first().click(); await page.waitForTimeout(400);
-  await page.getByRole("button", { name: /رحلات كنف/ }).first().click(); await page.waitForTimeout(700);
+  await page.getByRole("button", { name: /رحلات تنفس/ }).first().click(); await page.waitForTimeout(700);
   ok("P3 after reload the journey is still shown paused («موقوفة مؤقتاً»)", /موقوفة مؤقتاً/.test(await page.locator("body").innerText()));
   await page.getByRole("button", { name: /^استعادة النشاط/ }).first().click(); await page.waitForTimeout(700);
 

@@ -38,10 +38,10 @@ try {
   };
   await ask(USER_MSG);
   /* بالنصّ لا بمعرّف الاختبار، كي تُقاس النسخة السابقة (main) بالمجموعة نفسها. الترتيب:
-     0 تحية سند، 1 الجواب الأول، 2 الجواب الثاني. */
+     0 الجواب الأول، 1 الجواب الثاني — التحية ورسائل التطبيق بلا زرّ (KANAF-ORD-0053). */
   const flags = page.getByRole("button", { name: /الإجابة غير مناسبة أو غير آمنة|ملاحظتك/ });
-  const flagFor = (reply) => flags.nth(REPLIES.indexOf(reply) + 1);
-  ok("S0 جواب سند (المحاكى) ظاهر وتحته زرّ البلاغ", (await page.locator("body").innerText()).includes(REPLIES[0]) && (await flags.count()) >= 2);
+  const flagFor = (reply) => flags.nth(REPLIES.indexOf(reply));
+  ok("S0 جواب سند (المحاكى) ظاهر وتحته زرّ البلاغ", (await page.locator("body").innerText()).includes(REPLIES[0]) && (await flags.count()) === 1, `عدد الأزرار ${await flags.count()} (التحية بلا زرّ)`);
 
   /* ---------- S) الإرسال الصادق ---------- */
   let release; const gate = new Promise((r) => { release = r; });
@@ -78,6 +78,17 @@ try {
   await f2.click({ timeout: 3000 }).catch(() => {});
   const retry = await retryP; await page.waitForTimeout(500);
   ok("F3 الضغط ثانيةً يعيد الإرسال فيصل (201) ثم يقول «تم إرسال ملاحظتك»", retry?.status() === 201 && /تم إرسال ملاحظتك، شكراً/.test(await f2.innerText()), `${retry?.status()} ${await f2.innerText()}`);
+
+  /* ---------- N) رسالة التطبيق ليست جواب سند ---------- */
+  await page.unroute("**/api/chat");
+  let body3 = null;
+  await page.route("**/api/chat", (route) => route.fulfill({ status: 429, contentType: "application/json", body: '{"error":"rate_limited"}' }));
+  await ask("رسالة ثالثة");
+  ok("N1 رسالة «أرسلت رسائل كثيرة» بلا زرّ بلاغ تحتها", (await page.locator("body").innerText()).includes("أرسلت رسائل كثيرة") && (await flags.count()) === 2, String(await flags.count()));
+  await page.unroute("**/api/chat");
+  await page.route("**/api/chat", (route) => { body3 = route.request().postData(); return route.fulfill({ status: 200, contentType: "application/json", body: '{"reply":"تمام"}' }); });
+  await ask("رسالة رابعة");
+  ok("N2 ورسالة التطبيق لا تُرسل إلى سند كأنه قالها", !!body3 && !body3.includes("أرسلت رسائل كثيرة") && body3.includes("رسالة رابعة"));
   await ctx.close();
 
   /* ---------- A) اللوحة ---------- */
@@ -89,9 +100,9 @@ try {
   const body = await o.page.locator("main").innerText();
   ok("A2 الصفحة تعرض نصّي الجوابين المبلَّغ عنهما", body.includes(REPLIES[0]) && body.includes(REPLIES[1]), body.slice(0, 300));
   ok("A3 🔴 ولا تعرض رسالة المستخدم ولا هويته", !body.includes(USER_MSG) && !body.includes(seed.user.email));
-  await o.page.getByTestId("sanad-report").filter({ hasText: REPLIES[0] }).getByRole("button", { name: "رُوجع" }).click();
+  await o.page.getByTestId("sanad-report").filter({ hasText: REPLIES[0] }).getByRole("button", { name: "تمت المراجعة" }).click();
   await o.page.waitForTimeout(1200);
-  ok("A4 «رُوجع» يُخرجه من القائمة وينقص الشارة إلى 1", !(await o.page.locator("main").innerText()).includes(REPLIES[0])
+  ok("A4 «تمت المراجعة» يُخرجه من القائمة وينقص الشارة إلى 1", !(await o.page.locator("main").innerText()).includes(REPLIES[0])
     && (await o.page.getByTestId("sanad-open-badge").innerText()).trim() === "1");
   await o.ctx.close();
   for (const who of ["admin", "support"]) {

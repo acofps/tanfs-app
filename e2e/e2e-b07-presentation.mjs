@@ -40,7 +40,7 @@ try {
   const { ctx, page } = await newPage(b);
   await login(page, "user");
   await page.getByRole("button", { name: "مساري", exact: true }).first().click(); await page.waitForTimeout(400);
-  await page.getByRole("button", { name: /رحلات كنف/ }).first().click(); await page.waitForTimeout(800);
+  await page.getByRole("button", { name: /رحلات تنفس/ }).first().click(); await page.waitForTimeout(800);
   const hub = await page.locator("body").innerText();
   ok("U1 the app shows the title saved by the admin", hub.includes(NEW_TITLE));
   ok("U2 …and the admin's display order (99 → after the other journeys)", hub.indexOf(NEW_TITLE) > hub.indexOf("الاقتراب من الآخرين"), `${hub.indexOf(NEW_TITLE)} vs ${hub.indexOf("الاقتراب من الآخرين")}`);
@@ -66,8 +66,8 @@ try {
   const uid = (list.body.users || list.body.items || []).find((x) => x.email === seed.user.email)?.id;
   const det = await adm(own.page, "GET", `/admin/users/${uid}`);
   ok("G1 the admin API (users:view) returns the saved gender", det.status === 200 && (det.body.user || det.body).gender === "female", `${det.status} ${JSON.stringify(det.body).slice(0, 120)}`);
-  await own.page.getByRole("button", { name: /المستخدمون/ }).first().click(); await own.page.waitForTimeout(800);
-  await own.page.locator("tr", { hasText: seed.user.email }).getByRole("button", { name: /الملف/ }).click(); await own.page.waitForTimeout(1200);
+  await own.page.locator("aside nav a", { hasText: "المستخدمون" }).first().click(); await own.page.waitForTimeout(800);
+  await own.page.locator("tr", { hasText: seed.user.email }).locator("a", { hasText: "الملف" }).first().click(); await own.page.waitForTimeout(1200);
   const prof = await own.page.locator("body").innerText();
   ok("G2 the admin user profile shows «الجنس: أنثى» (was fetched but never displayed)", /الجنس\s*\n?\s*أنثى/.test(prof) || /الجنسأنثى/.test(prof.replace(/\s/g, "")), prof.slice(prof.indexOf("الفئة العمرية"), prof.indexOf("الفئة العمرية") + 80));
   await own.page.screenshot({ path: `${OUT}-b07-admin-user.png` });
