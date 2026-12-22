@@ -2821,7 +2821,7 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
      والزرّ نفسه يعيد المحاولة (الخادم يجعل البلاغ المكرّر صفّاً واحداً). */
   const reportReply = async (i) => {
     const target = messages[i];
-    if (!target || target.role !== "assistant" || target.flag === "sending" || target.flag === "sent") return;
+    if (!target || !target.answer || target.flag === "sending" || target.flag === "sent") return;
     const mark = (flag) => setMessages((all) => all.map((x, j) => (j === i ? { ...x, flag } : x)));
     mark("sending");
     let r;
@@ -2873,7 +2873,7 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
       const apiMessages = [
         { role: "user", content: contextNote },
         { role: "assistant", content: "تم استلام السياق، سأستخدمه بحذر ولن أكرره حرفياً." },
-        ...nextMessages.slice(-30).map((m) => ({ role: m.role, content: m.text })),
+        ...nextMessages.filter((m) => !m.notice).slice(-30).map((m) => ({ role: m.role, content: m.text })),
       ];
 
       /* نفس تحويل نداء الخطة: الخادم يحمل المفتاح ويطبّق موجّه
@@ -2890,7 +2890,7 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
           : r.status === 409 ? "لحظة، فيه رد لسا ما وصل."
           : r.status === 401 ? "انتهت جلستك. سجّل دخولك من جديد."
           : "ما قدرت أرد الحين. جرب مرة ثانية بعد شوي.";
-        setMessages((m) => [...m, { role: "assistant", text: why }]);
+        setMessages((m) => [...m, { role: "assistant", text: why, notice: true }]);
         return;
       }
 
@@ -2898,16 +2898,17 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
       // العَلَم بلا مصادقة — فالمسار مفتوح لمن ليس مسجّلاً أيضاً.
       if (r.data && r.data.crisis) { onCrisis("chat_keyword"); return; }
 
-      const reply = (r.data && r.data.reply) || "عذراً، ما قدرت أرد الحين. جرب مرة ثانية.";
+      const reply = r.data && r.data.reply;
+      if (!reply) { setMessages((m) => [...m, { role: "assistant", text: "ما قدرت أرد الحين. جرب مرة ثانية.", notice: true }]); return; }
 
       if (containsCrisisSignal(reply)) {
         // extra safety net on the model's own output
         onCrisis("chat_keyword");
       } else {
-        setMessages((m) => [...m, { role: "assistant", text: reply }]);
+        setMessages((m) => [...m, { role: "assistant", text: reply, answer: true }]);
       }
     } catch (e) {
-      setMessages((m) => [...m, { role: "assistant", text: "صار خطأ في الاتصال. تأكد من الشبكة وحاول مرة ثانية." }]);
+      setMessages((m) => [...m, { role: "assistant", text: "صار خطأ في الاتصال. تأكد من الشبكة وحاول مرة ثانية.", notice: true }]);
     } finally {
       setLoading(false);
     }
@@ -2936,12 +2937,13 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
             >
               {m.text}
             </div>
-            {m.role === "assistant" && (
+            {/* البلاغ لجواب سند وحده: لا للتحية ولا لرسائل التطبيق (اتصال، حدّ اليوم، جلسة) — KANAF-ORD-0053. */}
+            {m.answer && (
               <button
                 data-testid="sanad-flag"
                 onClick={() => reportReply(i)}
                 className="flex items-center gap-1 mt-1 text-[10px] md:text-xs md:min-h-[44px] text-right"
-                style={{ color: m.flag ? T.crisis : T.muted }}
+                style={{ color: m.flag && m.flag.failed ? T.crisis : T.muted }}
                 disabled={m.flag === "sending" || m.flag === "sent"}
                 aria-live="polite"
               >
