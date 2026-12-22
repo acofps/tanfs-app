@@ -64,8 +64,8 @@ const DAY = 86400000;
 const T0 = Date.parse("2026-11-01T09:00:00+03:00");
 const USER = { id: "u1", name: "سارة", email: "sara@example.test", emailVerified: true };
 const PLANS = [
-  { plan_key: "monthly", name: "شهري", price_sar: 29, duration_days: 30, features: ["سند بلا حدود"] },
-  { plan_key: "annual", name: "سنوي", price_sar: 229, duration_days: 365, features: ["سند بلا حدود"] },
+  { plan_key: "monthly", name: "شهري", price_sar: 29, duration_days: 30, features: ["سند يومياً"] },
+  { plan_key: "annual", name: "سنوي", price_sar: 229, duration_days: 365, features: ["سند يومياً"] },
 ];
 /* KANAF-ORD-0038-ب: «بوابة الدفع» بحسب مفتاح التطبيق EMBEDDED_CHECKOUT (src/checkoutMode.js):
    مغلق (ما يُبنى بـnpm run build) ← ورقة بلا حقول، وزرّها ينشئ الفاتورة وينتقل إلى صفحة ميسر المستضافة HOSTED_GATEWAY.

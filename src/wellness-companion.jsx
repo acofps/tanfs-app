@@ -869,7 +869,7 @@ function PaywallPlans({ onSubscribe, plans = [], subscription, entitled, busy, o
       }
     : subscription
     ? { title: "انتهى اشتراكك", body: "جدّد اشتراكك عشان تكمل مع سند والخطط الأسبوعية وبوصلة تنفس." }
-    : { title: "تنفس+", body: "اشترك عشان تفتح سند بلا حدود، والخطط الأسبوعية، وبوصلة تنفس، وكل الرحلات والدفاتر." };
+    : { title: "تنفس+", body: "اشترك عشان تفتح سند يومياً، والخطط الأسبوعية، وبوصلة تنفس، وكل الرحلات والدفاتر." };
 
   return (
     <div className="space-y-4" data-testid="paywall-plans">
@@ -13108,7 +13108,7 @@ export default function App() {
                   className="text-[11px] font-bold text-right md:min-h-[44px] md:text-xs"
                   style={{ color: T.primaryDark }}
                 >
-                  تنفس+ يفتح لك سند بلا حدود وبوصلة أسبوعك — شوف الباقات
+                  تنفس+ يفتح لك سند يومياً وبوصلة أسبوعك — شوف الباقات
                 </button>
                 <div className="flex items-center gap-2">
                   <Crown size={13} color={T.accent} />
