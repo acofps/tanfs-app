@@ -1,7 +1,7 @@
 /* E2E — KANAF-ORD-0003 N-02/ج: أحداث الدفع المحجوزة في لوحة الإدارة.
    حدث «مدفوع» بمبلغ لا يطابق الفاتورة (100 هللة لباقة 29 ر.س) عبر webhook الخادم المحلي ← لا تفعيل، ويظهر
-   في تبويب «أحداث الدفع المحجوزة» بسببه والمتوقع والوارد. المالك: «إعادة الفحص» (يبقى محجوزاً) و«إغلاق»
-   بسبب مكتوب؛ لا زر يجعل الدفعة مدفوعة. المحاسب: يرى القائمة بلا أزرار، والخادم يرفض إجراءه (403).
+   في تبويب «أحداث محجوزة» بسببه والمتوقع والوارد. المالك: «إعادة الفحص» (يبقى محجوزاً) و«إغلاق»
+   بتأكيد؛ لا زر يجعل الدفعة مدفوعة. المحاسب: يرى القائمة بلا أزرار، والخادم يرفض إجراءه (403).
    مدير المحتوى: لا تبويب، والخادم يرفض القائمة (403). */
 import { launch, newPage, seed, ADM, blocked, finish } from "./lib.mjs";
 const R = []; const ok = (l, c, x = "") => { R.push([l, !!c, x]); console.log(`${c ? "PASS" : "FAIL"}  ${l}${!c && x ? "  (" + x + ")" : ""}`); };
@@ -22,10 +22,10 @@ const api = (page, method, path, body) => page.evaluate(async ([m, p, b]) => {
   let d = {}; try { d = await r.json(); } catch {} return { status: r.status, body: d };
 }, [method, path, body]);
 async function openHolds(page) {
-  const fin = page.getByRole("button", { name: "المالية" });
+  const fin = page.locator("aside nav a", { hasText: "المالية" });
   if (!(await fin.count())) return false;
-  await fin.click(); await page.waitForTimeout(1000);
-  const tab = page.getByRole("button", { name: "أحداث الدفع المحجوزة", exact: true });
+  await fin.first().click(); await page.waitForTimeout(1000);
+  const tab = page.locator("main nav a", { hasText: "أحداث محجوزة" });
   if (!(await tab.count())) return false;
   await tab.click(); await page.waitForTimeout(1200);
   return true;
@@ -46,16 +46,14 @@ try {
 
   /* ===== المالك ===== */
   const o = await adminLogin(b, "owner");
-  ok("O1 owner opens «أحداث الدفع المحجوزة»", await openHolds(o.page));
+  ok("O1 owner opens «أحداث محجوزة»", await openHolds(o.page));
   const row = o.page.getByTestId("hold-row").filter({ hasText: pid });
   const rowTxt = (await row.count()) ? await row.innerText() : "";
   ok("O2 the held event is listed with its reason, expected (2900) and received (100)", /المبلغ لا يطابق الفاتورة/.test(rowTxt) && /2900 هللة/.test(rowTxt) && /100 هللة/.test(rowTxt), rowTxt.replace(/\s+/g, " ").slice(0, 200));
   const rowButtons = (await row.locator("button").allInnerTexts()).map((t) => t.trim());
   ok("O3 only «إعادة الفحص» and «إغلاق» — no button that marks the payment paid", rowButtons.some((t) => /إعادة الفحص/.test(t)) && rowButtons.some((t) => /^إغلاق$/.test(t)) && !rowButtons.some((t) => /مدفوع|اعتبر|قبول|تفعيل/.test(t)), JSON.stringify(rowButtons));
   await row.getByRole("button", { name: /إعادة الفحص/ }).click(); await o.page.waitForTimeout(400);
-  await o.page.getByRole("button", { name: "إعادة الفحص", exact: true }).last().click(); await o.page.waitForTimeout(400);
-  ok("O4 recheck without a reason is refused in the dialog", /السبب مطلوب/.test(await o.page.locator("body").innerText()));
-  await o.page.locator("textarea").last().fill("إعادة فحص من الواجهة");
+  ok("O4 recheck asks for confirmation and says what it does", /لا يخصم ولا يسترد ولا يتجاوز التحقق/.test(await o.page.locator("body").innerText()));
   await o.page.getByRole("button", { name: "إعادة الفحص", exact: true }).last().click(); await o.page.waitForTimeout(1500);
   ok("O5 recheck reads the provider (which also reports 100 halalas) and goes through the same verifier: still held, still not entitled", /ما زال محجوزاً/.test(await o.page.locator("body").innerText()) && (await j(await fetch(`${ADM}/api/payments/subscription`, { headers: { Authorization: `Bearer ${s.accessToken}` } }))).entitled === false);
 
@@ -76,7 +74,6 @@ try {
 
   /* ===== الإغلاق بلا أثر ===== */
   await row.getByRole("button", { name: /^إغلاق$/ }).click(); await o.page.waitForTimeout(400);
-  await o.page.locator("textarea").last().fill("تحقق المالك لدى المزوّد: حدث تجريبي");
   await o.page.getByRole("button", { name: "إغلاق", exact: true }).last().click(); await o.page.waitForTimeout(1500);
   ok("O6 close without money effect removes it from the open list", (await o.page.getByTestId("hold-row").filter({ hasText: pid }).count()) === 0);
   const audit = await api(o.page, "GET", "/admin/audit-log?pageSize=50");

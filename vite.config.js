@@ -12,7 +12,7 @@ export default defineConfig({
       registerType: "autoUpdate",
       injectRegister: "script",
       workbox: {
-        globPatterns: ["**/*.{js,css,html}"],
+        globPatterns: ["**/*.{js,css,html}", "fonts/*.woff2"],
         // push-sw.js ملف .js في public/ فيلتقطه النمط أعلاه.
         // تخزينه مؤقتاً يعني أن تحديثه لاحقاً لا يصل الجهاز، ويجعل
         // قائمة التخزين المسبق تختلف عن النسخة المنشورة. يُستثنى.

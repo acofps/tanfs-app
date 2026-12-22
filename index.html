@@ -7,11 +7,18 @@
     <meta name="description" content="بين تجاهل ما تشعر به والذهاب إلى العيادة، توجد مساحة اسمها تنفس بحرية" />
     <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1A1223" media="(prefers-color-scheme: dark)" />
-    <!-- The real marketing/SEO surface is marsa-landing — this is the
-         authenticated app shell (empty until JS + login), which has
-         no content worth indexing and would only compete with or
-         dilute the marketing site's ranking if left indexable. -->
-    <meta name="robots" content="noindex, nofollow" />
+    <!-- tanfs.net serves the app itself since 2026-12-09 (KANAF-REL-0009): there is no separate
+         landing page, so this page is what search engines and link previews must find. app.tanfs.net
+         serves the same files; the canonical link points both at the main address. -->
+    <link rel="canonical" href="https://tanfs.net/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://tanfs.net/" />
+    <meta property="og:site_name" content="تنفس بحرية" />
+    <meta property="og:title" content="تنفس بحرية — دعم نفسي ذاتي بالعربية" />
+    <meta property="og:description" content="بين تجاهل ما تشعر به والذهاب إلى العيادة، توجد مساحة اسمها تنفس بحرية" />
+    <meta property="og:image" content="https://tanfs.net/icons/icon-512.png" />
+    <meta property="og:locale" content="ar_SA" />
+    <meta name="twitter:card" content="summary" />
     <!-- iOS "add to home screen" support -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -24,15 +31,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link
-      rel="preload"
-      as="style"
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"
-    />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"
-    />
+    <link rel="stylesheet" href="/fonts/fonts.css" />
 </head>
   <body>
     <div id="root"></div>

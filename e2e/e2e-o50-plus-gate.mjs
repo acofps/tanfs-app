@@ -54,7 +54,9 @@ const inFresh = (who, label, fn) => step(label, async () => { const { ctx, page 
 for (const who of ["user", "user2"]) {
   fixtureSql(`INSERT INTO daily_logs (user_id, logged_on, mood, sleep, energy) SELECT ${idOf(who)}, current_date - g, 6, 5, 6 FROM generate_series(0,8) g`);
 }
-fixtureSql(`INSERT INTO subscriptions (user_id, plan_id, status, started_at, current_period_end) VALUES (${idOf("user2")}, 'monthly', 'active', now() - interval '28 days', date_trunc('day', now()) + interval '2 days 12 hours')`);
+/* ظهر بعد غد بتوقيت المتصفح نفسه لا بتوقيت القاعدة: التذكير يعدّ أيام تقويم المستخدم */
+const noonPlus2 = (() => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + 2); return d.toISOString(); })();
+fixtureSql(`INSERT INTO subscriptions (user_id, plan_id, status, started_at, current_period_end) VALUES (${idOf("user2")}, 'monthly', 'active', now() - interval '28 days', '${noonPlus2}')`);
 
 /* ===== غير مشترك ===== */
 await inFresh("user", "G1a", async (p) => {
@@ -103,7 +105,7 @@ await step("S3", async () => {
   await ctx.close();
 });
 await inFresh("user", "D", async (p) => {
-  const CAP = "وصلت حدّ اليوم من محادثات سند. ترجع لك بكرة — وبقية أدوات تنفّس+ شغّالة الحين.";
+  const CAP = "وصلت حدّ اليوم من محادثات سند. ترجع لك بكرة — وبقية أدوات تنفس+ شغّالة الحين.";
   await p.route("**/api/chat", (r) => r.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: "assistant_daily_limit", message: CAP }) }));
   await nav(p, "سند"); await p.getByPlaceholder("اكتب رسالتك...").fill("مرحبا"); await p.keyboard.press("Enter"); await p.waitForTimeout(900);
   ok("D1 سقف اليوم: نصّ الخادم يظهر كما هو (لا «ارجع بعد دقائق»)", (await body(p)).includes(CAP) && !/ارجع بعد دقائق/.test(await body(p)));
@@ -129,7 +131,7 @@ await step("F", async () => {
 await inFresh("user2", "G4", async (p) => {
   await p.getByRole("button", { name: "التنبيهات" }).first().click(); await p.waitForTimeout(500);
   const t = await body(p);
-  ok("G4 تذكير «باقي يومين على انتهاء اشتراكك» للمشترك يعمل، ولا تذكير تجربة", /باقي يومين على انتهاء اشتراكك/.test(t) && !/تجربتك المجانية/.test(t), t.slice(0, 300));
+  ok("G4 تذكير «باقي يومين على انتهاء اشتراكك» للمشترك يعمل، ولا تذكير تجربة", /باقي يومين على انتهاء اشتراكك/.test(t) && !/تجربتك المجانية/.test(t), t.replace(/\s+/g, " ").match(/.{0,40}التنبيهات.{0,300}/)?.[0] || t.slice(0, 200));
 });
 await inFresh("user2", "G2a", async (p) => {
   await thoughtToStep6(p);

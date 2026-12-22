@@ -59,6 +59,11 @@ try {
   ok("N8 a wrong PIN is still refused", await page.getByText("أدخل رمز الخصوصية").isVisible());
   await page.locator('input[type=password]').fill("1357"); await page.getByRole("button", { name: "فتح", exact: true }).click(); await page.waitForTimeout(800);
   ok("N9 the correct PIN still unlocks", !(await page.getByText("أدخل رمز الخصوصية").isVisible().catch(() => false)) && await lockBtn().isVisible());
+  /* KANAF-ORD-0053: القفل لا يزول بإعادة تحميل الصفحة، والرمز لا يُحفظ نصًّا */
+  { await page.reload(); await page.waitForTimeout(1500);
+    ok("N9b the lock survives a page reload", await page.getByText("أدخل رمز الخصوصية").isVisible().catch(() => false));
+    ok("N9c the PIN is not stored in clear text", !(await page.evaluate(() => JSON.stringify(localStorage))).includes("1357"));
+    await page.locator("input[type=password]").fill("1357"); await page.getByRole("button", { name: "فتح", exact: true }).click(); await page.waitForTimeout(800); }
   /* ضابط إيجابي لـ N4: بعد الفتح، لوحة الأزمة العادية تعرض جهة الاتصال المحفوظة — فغيابها من شاشة القفل مقصود لا عطب */
   await page.getByRole("button", { name: "أحتاج مساعدة عاجلة" }).first().click(); await page.waitForTimeout(400);
   await page.getByRole("button", { name: /لا، بس حاب/ }).click(); await page.waitForTimeout(300);

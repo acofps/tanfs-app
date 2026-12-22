@@ -8,11 +8,10 @@ import {
   Tag, TrendingUp, Check, X, PenLine,
   Instagram, MessageSquare, Sun, Pencil, Save, History, Camera, Crown, Receipt, Flag,
   Users, Calendar, ListChecks, MapPin, Plus,
-  LayoutDashboard, BarChart3, ShieldCheck, Trash, Edit3,
-  Lightbulb, Zap, Puzzle, RotateCcw, Search, ArrowLeft,
-  Compass, TrendingDown, ThumbsUp, Footprints, CloudOff, WifiOff,
-  Map, Milestone, PauseCircle, PlayCircle, BadgeCheck,
-  NotebookPen, ListOrdered
+  Lightbulb, Zap, Puzzle, RotateCcw, Search,
+  Compass, TrendingDown, ThumbsUp, Footprints, CloudOff,
+  Map, Milestone, PauseCircle, BadgeCheck,
+  NotebookPen,
 } from "lucide-react";
 // وضع المتجر — KANAF-ORD-0017 §5. يُحسب مرة واحدة قبل أول رسم (src/storeMode.js).
 import { STORE_MODE } from "./storeMode.js";
@@ -388,11 +387,11 @@ function authErrorMessage(r) {
     account_suspended: "هذا الحساب معلّق حالياً. تواصل معنا من صفحة «تواصل معنا».",
     email_not_verified: "لازم تأكد بريدك أول.",
     invalid_email: "تأكد من صيغة البريد.",
-    password_too_short: "كلمة المرور لازم ٨ خانات على الأقل.",
+    password_too_short: "كلمة المرور لازم 8 خانات على الأقل.",
     password_too_long: "كلمة المرور طويلة زيادة. اختصرها شوي.",
     password_too_common: "كلمة المرور سهلة التخمين. اختر وحدة أقوى.",
     name_required: "اكتب اسمك (حرفين على الأقل).",
-    must_confirm_adult: "لازم تؤكد أن عمرك ١٨ سنة فأكثر.",
+    must_confirm_adult: "لازم تؤكد أن عمرك 18 سنة فأكثر.",
     must_agree_policy: "لازم توافق على سياسة الخصوصية.",
     incorrect: "الكود غير صحيح. تأكد وحاول مرة ثانية.",
     expired: "الكود انتهت صلاحيته. اطلب كود جديد.",
@@ -721,16 +720,6 @@ function computeWeeklyAverages(logs) {
   return { count: week.length, mood: avg("mood"), sleep: avg("sleep"), energy: avg("energy") };
 }
 
-const PLAN_SYSTEM_PROMPT = `أنت مولّد "خطط تحسين جودة حياة" داخل تطبيق صحة نفسية، اسمك "سند". هذه ليست خطة علاجية أو إكلينيكية إطلاقاً — قواعدك:
-1. ركّز فقط على أسلوب الحياة: النوم، الحركة، الروتين اليومي، التواصل الاجتماعي، إدارة التوتر، وقت الشاشات، التنفس والاسترخاء، وأيضاً مجالات أقل شيوعاً مثل: التغذية، الهوايات، الوقت بالطبيعة، الإبداع، الامتنان، حدود شخصية، تنظيم المكان، أو أي مجال حياتي آخر مناسب — لا تقتصر دائماً على نفس الثلاثة (نوم/حركة/تواصل).
-2. ممنوع أي لغة تشخيصية أو ذكر أدوية أو "علاج" أو "جلسات علاجية".
-3. الأهداف يجب أن تكون صغيرة وقابلة للتحقيق خلال أسبوع واحد فقط، ليست خطة متعددة الأسابيع.
-4. إذا كانت بيانات الاستبيانات المرفقة تشير لشدة متوسطة فأعلى، أضف حقل specialist_note ينصح بمراجعة أخصائي نفسي عاجلاً، ولا تحاول "تعويض" ذلك بخطوات ذاتية إضافية.
-5. مهم جداً — التنويع والتقدّم: لو أُرفقت لك قائمة "مجالات تركيز سابقة"، لا تكرر نفس العناوين أو نفس الخطوات حرفياً. إما (أ) طوّر نفس المجال لخطوة أصعب قليلاً لو المستخدم كان ملتزم ومرتاح فيه، أو (ب) استبدله بمجال جديد كلياً لو تعثر فيه أو لو مرّ عليه أكثر من أسبوعين متتاليين. كل أسبوع لازم يبان مختلف وواقعي، مو نسخة مكررة.
-6. لو أُرفق لك جنس المستخدم وفئته العمرية، خصّص أمثلة الخطوات والمجالات لتناسبه بشكل واقعي (مثال: اقتراحات حركة أو روتين تناسب مرحلته العمرية)، بدون افتراضات نمطية غير ضرورية أو مبالغ فيها.
-7. أعد ردك بصيغة JSON فقط، بدون أي نص خارج الأقواس، وبدون Markdown، بالشكل التالي بالضبط:
-{"summary":"جملة أو جملتين تلخّص أسبوع المستخدم بلطف","focus_areas":[{"title":"عنوان قصير","goal":"هدف الأسبوع","small_step":"خطوة عملية واحدة صغيرة"}],"specialist_note":"نص أو null"}
-قدّم بين 2 إلى 3 عناصر في focus_areas فقط.`;
 
 /* ---------------------------------------------------------
    Crisis resources panel (Saudi Arabia)
@@ -1315,7 +1304,7 @@ function CrisisPanel({ onClose, onOpenBreathing, safetyPlan, supportCircle, onOp
                 <h3 className="font-bold text-lg" style={{ color: T.primaryDark }}>تمام، هذا مو مستعجل — بس يستاهل متابعة</h3>
               </div>
               <p className="mt-2 text-sm leading-7" style={{ color: T.ink }}>
-                نقدر تتواصل مع استشارات وزارة الصحة (937) المتاحة 24 ساعة
+                تقدر تتواصل مع استشارات وزارة الصحة (937) المتاحة 24 ساعة
                 للاستشارة، ونشجعك تحجز موعد قريب مع أخصائي نفسي.
               </p>
             </div>
@@ -1608,7 +1597,7 @@ function HomeScreen({ logs, onLog, logSyncFailed, onGoToScreening, requireAuth, 
           <div className="p-2 rounded-xl" style={{ background: T.accentSoft }}><RotateCcw size={17} color={T.primary} /></div>
           <div className="text-right">
             <div className="text-sm font-bold" style={{ color: T.ink }}>أدوات تنفس</div>
-            <div className="text-[11px]" style={{ color: T.muted }}>تمارين CBT عملية تساعدك تفهم وتتصرف</div>
+            <div className="text-[11px]" style={{ color: T.muted }}>تمارين عملية تساعدك تفهم وتتصرف</div>
           </div>
         </div>
         <ChevronLeft size={16} color={T.muted} />
@@ -2031,7 +2020,7 @@ function CheckInSurvey({ onSubmit }) {
     <div className="space-y-4">
       <div className="rounded-2xl p-4" style={{ background: T.primaryDark }}>
         <p className="text-sm text-white leading-6">
-          أنا سندك 🌿 مرّت أسبوعك، وودّي أعرف كيف كان تجاوبك مع الخطوات اللي
+          أنا سندك 🌿 مرّ أسبوعك، وودّي أعرف كيف كان تجاوبك مع الخطوات اللي
           اتفقنا عليها، عشان أقيّم وياك وين وصلت.
         </p>
       </div>
@@ -2329,7 +2318,7 @@ function WeeklyPlanScreen({ logs, screenings, activePlan, onSetActivePlan, planH
 
      المفتاح لم يكن مسرّباً (لا وجود له في الحزمة إطلاقاً)، فالإصلاح
      تحويل العنوان لا بناء جديد: الخادم يحمل المفتاح ويطبّق
-     PLAN_SYSTEM_PROMPT من جهته.
+     موجّه النظام من جهته (assistant/ في الخادم).
 
      auth: true لأن /api/plan صار يشترط حساباً موثَّقاً — نداء
      نموذج بلا مصادقة نزيف مالي مفتوح. وفحص إشارة الخطر في الخادم
@@ -2576,7 +2565,7 @@ ${result.note ? `ملاحظة المستخدم: ${result.note}` : ""}
             style={{ background: T.accent, color: "#fff" }}
           >
             {loading ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
-            {loading ? "جارِ إعداد الخطة..." : "ابدأ خطة الأسبوع الأول"}
+            {loading ? "جارٍ إعداد الخطة…" : "ابدأ خطة الأسبوع الأول"}
           </button>
           <button
             onClick={() => setSample(SAMPLE_PLAN)}
@@ -2684,19 +2673,6 @@ ${result.note ? `ملاحظة المستخدم: ${result.note}` : ""}
 /* ---------------------------------------------------------
    Chat screen — guarded AI support assistant
 --------------------------------------------------------- */
-const SYSTEM_PROMPT = `أنت مساعد رقمي منظّم داخل تطبيق للصحة النفسية، اسمك "سند". أنت لست إنساناً ولست أخصائياً نفسياً — أنت أداة مساعدة رقمية فقط. قواعدك صارمة ولا يجوز كسرها مهما طلب المستخدم:
-1. لا تقدّم أبداً تشخيصاً طبياً قاطعاً. لا تقل "أنت مصاب بـ..."، استخدم بدلاً "الأعراض اللي وصفتها تشبه نمط..." أو "هذا قد يتوافق مع...".
-2. لا تذكر أي دواء أو جرعة أو اسم علاج دوائي إطلاقاً.
-3. لا تقدّم "خطة علاجية" متكاملة أو منظمة عبر أسابيع. قدّم فقط خطوة أو خطوتين دعم ذاتي فوريتين بسيطتين، مبنية على تقنيات معروفة ومُختبرة (تنفس، تأريض، نظافة نوم، إعادة صياغة فكرة) — لا تخترع تدخلات جديدة من عندك، وأحل الباقي دائماً لأخصائي مرخّص.
-4. إذا كانت بيانات المستخدم (من الاستبيانات أو الوصف) تشير لشدة متوسطة فأعلى، انصح بوضوح ودفء بمراجعة أخصائي نفسي قريباً، واشرح فائدة ذلك دون تخويف.
-5. كن دافئاً، مختصراً، تعاطفياً، وتكلم بالعربية الفصحى المبسطة أو العامية الخفيفة حسب أسلوب المستخدم.
-6. أنت لست بديلاً عن أخصائي — ذكّر بذلك بلطف عند الحاجة دون تكراره في كل رسالة.
-7. لا تشجّع التعلّق العاطفي بك أو الاعتماد عليك بدل الناس الحقيقيين. لا تدّعي أبداً أنك "تفهم" المستخدم بالمعنى الإنساني، ولا تستخدم عبارات توحي بمشاعر شخصية تجاهه (مثل "أنا سعيد جداً فيك" بطريقة حميمية). حافظ على دفء مهني، لا صداقة عاطفية عميقة.
-8. لو حس المستخدم إنه بمحادثتك أهم من علاقاته الحقيقية أو تجنّب التواصل البشري بسببك، شجّعه بلطف يتواصل مع ناس حقيقيين حوله.
-9. المحادثة موجّهة نحو أربعة أوضاع دعم عند الحاجة: (أ) ساعدني أهدأ الآن، (ب) ساعدني أفهم ما أشعر به، (ج) ساعدني أختار خطوة صغيرة، (د) ساعدني أستعد لموعد المختص. وجّه المحادثة نحو أقرب وضع يناسب كلام المستخدم.
-10. التطبيق فيه "أدوات تنفس" — أربع تمارين منظّمة معتمدة: "افهم الحلقة" (لفهم تتابع موقف-فكرة-مشاعر-سلوك-نتيجة)، "افحص الفكرة" (لمراجعة فكرة مزعجة)، "نشّط يومك" (لخطوة نشاط صغيرة عند الخمول)، "حلّها خطوة بخطوة" (لمشكلة عملية محددة). لو حسّيت إن أحد هذي الأدوات يناسب كلام المستخدم، اسأله أول: "تبي بس أسمعك، أو نجرّب أداة عملية مع بعض؟" ولو اختار الأداة، اذكر اسمها بالضبط بردك (سيظهر له زر لفتحها تلقائياً) بدل ما تحاول تسوي التمرين بنفسك بالمحادثة.
-11. ممنوع تبتكر تمريناً أو نموذجاً سريرياً جديداً خارج الأدوات الأربعة المذكورة أعلاه. لا تسمّي تشوهاً معرفياً بوصفه حقيقة مؤكدة، ولا تجبر المستخدم على فكرة إيجابية، ولا تختار القرار النهائي بدل المستخدم بأي تمرين حل مشكلات.
-12. لو المحادثة بدأت من "بوصلة تنفس" (تقرير أسبوعي)، تذكّر: البوصلة ملاحظات إحصائية وصفية مبنية على بيانات المستخدم، مو تشخيص. لا تحوّل أي ارتباط ذكرته البوصلة إلى علاقة سببية مؤكدة. المستخدم هو الأقدر على معرفة إذا كانت الملاحظة تعكس تجربته الفعلية أو لا — لو قال إنها ما تعكس تجربته، لا تجادله ولا تصر إنها صحيحة.`;
 
 /* ------------------------------------------------------------
    سند والكيبورد — KANAF-ORD-0035/4، ثم KANAF-ORD-0036
@@ -2885,7 +2861,7 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
         /* رسالة لكل سبب بدل «خطأ في الاتصال» للجميع. */
         const why = r.offline ? "صار خطأ في الاتصال. تأكد من الشبكة وحاول مرة ثانية."
           : assistantCapMessage(r.data) ? assistantCapMessage(r.data)
-          : r.status === 402 ? (STORE_MODE ? "سند غير متاح لحسابك حالياً." : "سند متاح لمشتركي تنفس+. تقدر تشترك من حسابي ← الاشتراك.")
+          : r.status === 402 ? (STORE_MODE ? "سند غير متاح لحسابك حالياً." : "سند متاح لمشتركي تنفس+. اضغط «شوف الباقات» وتقدر تشترك.")
           : r.status === 429 ? "أرسلت رسائل كثيرة خلال وقت قصير. خذ نفس وارجع بعد دقائق."
           : r.status === 409 ? "لحظة، فيه رد لسا ما وصل."
           : r.status === 401 ? "انتهت جلستك. سجّل دخولك من جديد."
@@ -3041,7 +3017,6 @@ function ProfileSetupScreen({ name, onComplete, onSkip }) {
 
   return (
     <div dir="rtl" style={{ fontFamily: FONT, background: T.bg, minHeight: "100vh" }} className="flex items-center justify-center p-4">
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');`}</style>
       <div className="w-full max-w-sm md:max-w-md">
         <div className="flex flex-col items-center mb-6">
           <h1 className="text-lg font-extrabold text-center" style={{ color: T.primaryDark }}>أهلاً {name} 👋</h1>
@@ -3189,7 +3164,7 @@ function AuthScreen({ onAuth }) {
   const submit = async () => {
     setErr("");
     if (!email.includes("@") || password.length < 8) {
-      setErr("تأكد من صحة البريد وأن كلمة المرور ٨ خانات على الأقل");
+      setErr("تأكد من صحة البريد وأن كلمة المرور 8 خانات على الأقل");
       return;
     }
     if (mode === "register" && !name.trim()) {
@@ -3273,7 +3248,7 @@ function AuthScreen({ onAuth }) {
   };
 
   const submitReset = async () => {
-    if (newPass.length < 8) { setErr("كلمة المرور الجديدة ٨ خانات على الأقل."); return; }
+    if (newPass.length < 8) { setErr("كلمة المرور الجديدة 8 خانات على الأقل."); return; }
     setResetBusy(true);
     setErr("");
     const r = await api("/api/auth/reset-password", {
@@ -3317,7 +3292,6 @@ function AuthScreen({ onAuth }) {
   if (showPolicy) {
     return (
       <div dir="rtl" style={{ fontFamily: FONT, background: T.bg, minHeight: "100vh" }} className="p-4">
-        <style>{`@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');`}</style>
         <div className="max-w-md mx-auto md:max-w-2xl">
           <LegalScreen kind={showPolicy} onBack={() => setShowPolicy(false)} />
         </div>
@@ -3448,7 +3422,7 @@ function AuthScreen({ onAuth }) {
                 {showNewPw ? <EyeOff size={16} color={T.muted} /> : <Eye size={16} color={T.muted} />}
               </button>
             </div>
-            <p className="text-[10px] mb-3" style={{ color: T.muted }}>٨ خانات على الأقل — أحرف أو أرقام، زي ما تحب.</p>
+            <p className="text-[10px] mb-3" style={{ color: T.muted }}>8 خانات على الأقل — أحرف أو أرقام، زي ما تحب.</p>
 
             {err && <p className="text-xs mb-2 text-center" style={{ color: T.crisis }}>{err}</p>}
 
@@ -3480,7 +3454,6 @@ function AuthScreen({ onAuth }) {
   if (step === "verify") {
     return (
       <div dir="rtl" style={{ fontFamily: FONT, background: T.bg, minHeight: "100vh" }} className="flex items-center justify-center p-4">
-        <style>{`@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');`}</style>
         <div className="w-full max-w-sm md:max-w-md">
           <div className="flex flex-col items-center mb-6">
             <Mail size={30} color={T.primary} />
@@ -3541,7 +3514,6 @@ function AuthScreen({ onAuth }) {
 
   return (
     <div dir="rtl" style={{ fontFamily: FONT, background: T.bg, minHeight: "100vh" }} className="flex items-center justify-center p-4">
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');`}</style>
       <div className="w-full max-w-sm md:max-w-md">
         <div className="flex flex-col items-center mb-6">
           <img src="data:image/png;base64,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" alt="تنفس بحرية" style={{ width: 64, height: 64 }} />
@@ -5141,15 +5113,15 @@ const LIBRARY_CARDS = [
   { k: "low_mood", t: "المزاج المنخفض والاكتئاب", d: "الحزن العابر شيء طبيعي، لكن لو استمر أكثر من أسبوعين مع فقدان الاهتمام بأشياء كانت تعجبك، هذا فرق مهم يستحق تتحدث عنه مع مختص." },
   { k: "rumination", t: "الاجترار الفكري", d: "تكرار نفس الأفكار السلبية بذهنك بدون توصل لحل، يزيد التوتر بدل ما يخففه. تقنيات زي كتابة الأفكار أو تحديد وقت محدد للقلق تساعد تكسر الحلقة." },
   { k: "sleep_hygiene", t: "نظافة النوم", d: "روتين نوم ثابت، تقليل الشاشات قبل النوم بساعة، وغرفة مظلمة وهادئة من أقوى العوامل المؤثرة على المزاج والطاقة." },
-  { k: "grounding", t: "التأريض (Grounding)", d: "تقنية بسيطة لما تحس بضغط أو قلق مفاجئ: سمّ 5 أشياء تشوفها، 4 تسمعها، 3 تلمسها، تساعدك ترجع لحظة اللحظة الحالية." },
+  { k: "grounding", t: "التأريض (Grounding)", d: "تقنية بسيطة لما تحس بضغط أو قلق مفاجئ: سمّ 5 أشياء تشوفها، و4 تلمسها، و3 تسمعها، و2 تشمّها، وشي واحد تتذوقه. يساعدك ترجع للحظة الحالية." },
 ];
 
-function LibraryScreen({ articles = LIBRARY_CARDS }) {
+function LibraryScreen() {
   const T = useT();
   const [open, setOpen] = useState(null);
   // المقال بلا مفتاح يُعرض كما هو (مقال أُضيف محلياً)؛ وذو المفتاح
   // يخضع لقرار النشر من الخادم مثل بقية المحتوى.
-  const visible = articles.filter((c) => !c.k || contentGate("library_article", c.k));
+  const visible = LIBRARY_CARDS.filter((c) => !c.k || contentGate("library_article", c.k));
   return (
     <div className="space-y-3">
       <Disclaimer />
@@ -5457,7 +5429,7 @@ function GratitudeEntryCard({ entry, onUpdate, onUseInCheckThought }) {
   const [previewingTransfer, setPreviewingTransfer] = useState(false);
   const [transferText, setTransferText] = useState(entry.text);
 
-  const shareText = `${entry.text}\n\n— من تطبيق تنفس 🌿`;
+  const shareText = `${entry.text}\n\n— من تطبيق تنفس بحرية 🌿`;
   const encoded = encodeURIComponent(shareText);
 
   const save = () => {
@@ -5479,7 +5451,7 @@ function GratitudeEntryCard({ entry, onUpdate, onUseInCheckThought }) {
   const SHARE_TARGETS = [
     { key: "whatsapp", label: "واتساب", Icon: WhatsAppLogo, onClick: () => window.open(`https://wa.me/?text=${encoded}`, "_blank", "noopener,noreferrer") },
     { key: "x", label: "X", Icon: XLogo, onClick: () => window.open(`https://x.com/intent/tweet?text=${encoded}`, "_blank", "noopener,noreferrer") },
-    { key: "facebook", label: "فيسبوك", Icon: FacebookLogo, onClick: () => window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent("https://marsa.app")}&quote=${encoded}`, "_blank", "noopener,noreferrer") },
+    { key: "facebook", label: "فيسبوك", Icon: FacebookLogo, onClick: () => window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent("https://tanfs.net")}&quote=${encoded}`, "_blank", "noopener,noreferrer") },
     { key: "instagram", label: "إنستقرام", Icon: Instagram, onClick: shareInstagram },
   ];
 
@@ -5519,7 +5491,7 @@ function GratitudeEntryCard({ entry, onUpdate, onUseInCheckThought }) {
 
       {!editing && previewingTransfer && (
         <div className="mt-3 p-2.5 rounded-lg" style={{ background: T.accentSoft }}>
-          <p className="text-[11px] font-bold mb-2" style={{ color: T.primaryDark }}>معاينة — يقدر تعدّل قبل النقل</p>
+          <p className="text-[11px] font-bold mb-2" style={{ color: T.primaryDark }}>معاينة — تقدر تعدّل قبل النقل</p>
           <textarea value={transferText} onChange={(e) => setTransferText(e.target.value)} rows={3} className="w-full text-xs p-2 rounded-lg outline-none resize-none mb-2" style={{ background: T.surface, color: T.ink }} />
           <div className="flex gap-2">
             <button
@@ -6370,7 +6342,7 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
         <div className="rounded-2xl p-5" style={{ background: T.surface }}>
           <div className="flex items-center gap-2 mb-3">
             <KeyRound size={16} color={T.primary} />
-            <span className="text-sm font-bold" style={{ color: T.ink }}>قفل خصوصية بـ PIN</span>
+            <span className="text-sm font-bold" style={{ color: T.ink }}>قفل الخصوصية برمز</span>
           </div>
           {pinEnabled ? (
             <div className="flex items-center justify-between">
@@ -6383,11 +6355,14 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
                 value={newPin}
                 onChange={(e) => setNewPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
                 placeholder="4 أرقام"
+                inputMode="numeric"
+                aria-label="رمز من 4 أرقام"
                 className="flex-1 text-sm p-2.5 rounded-lg outline-none text-center tracking-widest md:min-h-[44px]"
                 style={{ background: T.surfaceAlt, color: T.ink }}
               />
               <button
                 onClick={() => { if (newPin.length === 4) { onSetPin(newPin); setNewPin(""); } }}
+                disabled={newPin.length !== 4}
                 className="px-4 rounded-lg text-xs font-bold md:min-h-[44px]"
                 style={{ background: T.accent, color: "#fff" }}
               >
@@ -6395,7 +6370,7 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
               </button>
             </div>
           )}
-          <p className="text-[11px] mt-2" style={{ color: T.muted }}>ملاحظة: هذا قفل تجريبي بالذاكرة فقط لعرض الفكرة، مو تشفير فعلي.</p>
+          <p className="text-[11px] mt-2" style={{ color: T.muted }}>يطلب التطبيق الرمز كل مرة تفتحه على هذا الجهاز. يحميك ممن يمسك جهازك، وما يشفّر بياناتك. لو نسيته سجّل خروجك وادخل من جديد.</p>
         </div>
 
         {/* Daily reminder */}
@@ -6534,29 +6509,66 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
    تلك الخصائص)، ولا جلب جديد لأي بيانات حساب. الإغلاق يعيد إلى القفل. إشارة الأزمة المجهولة تُرسل
    بلا انتظار عبر onCrisisSignal (المصدر manual_button من القائمة القائمة؛ مصدر جديد قرار D-21)،
    وفشلها لا يؤخر فتح اللوحة ولا يمنعه. */
-function PinLockScreen({ pin, onUnlock, onCrisisSignal }) {
+/* قفل الخصوصية — KANAF-ORD-0053. كان الرمز في ذاكرة الصفحة وحدها فيزول بتحديثها، ونصّه يقول «قفل تجريبي».
+   الآن: تجزئة مملّحة (PBKDF2) في هذا المتصفّح وحده، والتطبيق يُفتح مقفلاً حتى يُكتب الرمز. لا يصل الرمز
+   الخادم. هو ستار لمن يمسك جهازك مفتوحاً، لا تشفير للبيانات — والنصّ تحت الحقل يقول ذلك. */
+const PIN_KEY = "tanfs.pin.v1";
+const PIN_ROUNDS = 150000;
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+async function pinHash(pin, salt) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
+  return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: PIN_ROUNDS }, key, 256));
+}
+function readPin() {
+  try { const v = JSON.parse(localStorage.getItem(PIN_KEY)); return v && v.salt && v.hash ? v : null; } catch { return null; }
+}
+function clearPin() { try { localStorage.removeItem(PIN_KEY); } catch { /* تخزين محجوب: لا شيء محفوظ أصلاً */ } }
+/** يحفظ الرمز ويعيد السجل، أو null إن منع المتصفّح التخزين — فلا نقول «مفعّل» وهو سيزول. */
+async function savePin(pin) {
+  try {
+    const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+    const rec = { salt, hash: await pinHash(pin, salt) };
+    localStorage.setItem(PIN_KEY, JSON.stringify(rec));
+    return readPin();
+  } catch { return null; }
+}
+
+function PinLockScreen({ pin, onUnlock, onForgot, onCrisisSignal }) {
   const T = useT();
   const [entry, setEntry] = useState("");
-  const [err, setErr] = useState(false);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const wrong = useRef(0);
+  const [waitUntil, setWaitUntil] = useState(0);
+  const [forgot, setForgot] = useState(false);
   const [crisis, setCrisis] = useState(false);
   const openCrisis = () => {
     setCrisis(true);
     try { onCrisisSignal && onCrisisSignal(); } catch {}
   };
 
-  const submit = () => {
-    if (entry === pin) onUnlock();
-    else { setErr(true); setEntry(""); setTimeout(() => setErr(false), 1200); }
+  const submit = async () => {
+    if (busy || entry.length !== 4) return;
+    if (Date.now() < waitUntil) { setErr("محاولات كثيرة. انتظر نصف دقيقة ثم حاول."); return; }
+    setBusy(true);
+    let ok = false;
+    try { ok = (await pinHash(entry, pin.salt)) === pin.hash; } catch { ok = false; }
+    setBusy(false);
+    if (ok) { onUnlock(); return; }
+    wrong.current += 1; setEntry("");
+    if (wrong.current % 5 === 0) { setWaitUntil(Date.now() + 30000); setErr("محاولات كثيرة. انتظر نصف دقيقة ثم حاول."); }
+    else setErr("الرمز غير صحيح.");
   };
 
   return (
     <div dir="rtl" style={{ fontFamily: FONT, background: T.bg, minHeight: "100vh" }} className="flex flex-col items-center justify-center p-4">
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');`}</style>
       <KeyRound size={28} color={T.primary} className="mb-3" />
       <p className="text-sm mb-4" style={{ color: T.ink }}>أدخل رمز الخصوصية</p>
       <input
         value={entry}
-        onChange={(e) => setEntry(e.target.value.replace(/\D/g, "").slice(0, 4))}
+        onChange={(e) => { setErr(""); setEntry(e.target.value.replace(/\D/g, "").slice(0, 4)); }}
+        inputMode="numeric"
+        aria-label="رمز الخصوصية"
         onKeyDown={(e) => e.key === "Enter" && submit()}
         type="password"
         className="w-32 text-center text-2xl p-3 rounded-xl outline-none tracking-widest"
@@ -6564,6 +6576,15 @@ function PinLockScreen({ pin, onUnlock, onCrisisSignal }) {
         autoFocus
       />
       <button onClick={submit} className="mt-4 px-6 py-2 rounded-xl text-sm font-bold" style={{ background: T.accent, color: "#fff" }}>فتح</button>
+      <p role="alert" className="text-xs mt-3" style={{ color: T.crisis, minHeight: 18 }}>{err}</p>
+      {forgot ? (
+        <div className="mt-2 text-center" style={{ maxWidth: 300 }}>
+          <p className="text-xs leading-6 mb-2" style={{ color: T.muted }}>سجّل خروجك ثم ادخل ببريدك وكلمة مرورك، ويزول الرمز. بياناتك محفوظة في حسابك.</p>
+          <button onClick={onForgot} className="px-4 py-2 rounded-xl text-xs font-bold" style={{ background: T.surfaceAlt, color: T.ink }}>تسجيل الخروج وإزالة الرمز</button>
+        </div>
+      ) : (
+        <button onClick={() => setForgot(true)} className="mt-1 text-xs underline" style={{ color: T.muted, minHeight: 32 }}>نسيت الرمز؟</button>
+      )}
       <button
         onClick={openCrisis}
         data-testid="pin-crisis-open"
@@ -6820,7 +6841,7 @@ function ContactScreen({ onSubmitMessage, supportInfo }) {
 function ToolsHubScreen({ onNavigate }) {
   const T = useT();
   const items = [
-    { id: "cbt-tools", label: "أدوات تنفس", icon: RotateCcw, d: "تمارين CBT عملية تختارها حسب حاجتك الآن" },
+    { id: "cbt-tools", label: "أدوات تنفس", icon: RotateCcw, d: "تمارين عملية تختارها حسب حاجتك الآن" },
     { id: "notebooks", label: "دفاتر تنفس", icon: NotebookPen, d: "مساحات موجهة تساعدك تبدأ الكتابة" },
     { id: "journal", label: "اليوميات", icon: PenLine, d: "كتابة حرة وأنماط المحفزات" },
     { id: "breathe", label: "تمرين التنفس", icon: Wind, d: "4-7-8 تفاعلي" },
@@ -6861,7 +6882,7 @@ function AccountHubScreen({ onNavigate }) {
     { id: "guide", label: "دليل الأخصائي والمشاركة", icon: Share2, d: "أسئلة تسألها + ملخص جاهز" },
     { id: "support-circle", label: "دائرة الدعم", icon: Users, d: "أشخاص موثوقين للتواصل السريع" },
     { id: "safety-plan", label: "خطة الأمان الشخصية", icon: MapPin, d: "علاماتك، ما يساعدك، ومكانك الآمن" },
-    { id: "contact", label: "تواصل معنا", icon: MessageSquare, d: "تويتر، إنستقرام، ونموذج تواصل" },
+    { id: "contact", label: "تواصل معنا", icon: MessageSquare, d: "إكس، إنستقرام، ونموذج تواصل" },
   ];
   return (
     <div className="space-y-4">
@@ -7408,7 +7429,7 @@ function CompassInsightCard({ topOverall, dataReady, existingFeedback, onSubmitF
               </button>
             ))}
           </div>
-          {reflection && <p className="text-[11px] mt-2" style={{ color: T.muted }}>سجّلنا ردك في هذه الجلسة — شكراً. (لا يُرسل للخادم ولا يبقى بعد تحديث الصفحة.)</p>}
+          {reflection && <p className="text-[11px] mt-2" style={{ color: T.muted }}>شكراً على ردك. يبقى على شاشتك الآن فقط، وما ينحفظ عندنا.</p>}
         </>
       ) : (
         <p className="text-xs leading-6" style={{ color: T.muted }}>
@@ -7862,8 +7883,8 @@ const JOURNEY_REACTIVATE = {
   content_provenance: "original_marsa",
   license_status: "original",
   cautions: [
-    "لا تسمِّ الرحلة علاجاً للاكتئاب.",
-    "عند انخفاض شديد مستمر أو تأثير وظيفي كبير أو إشارة خطر، وجّه المستخدم لمختص أو مسار الأمان.",
+    "هذي الرحلة دعم ذاتي، مو علاج للاكتئاب.",
+    "لو مزاجك منخفض بشدة ومستمر، أو صار يعطّل يومك، راجع مختص. ولو حسّيت بخطر على نفسك اضغط «أحتاج مساعدة عاجلة».",
   ],
   days: [
     {
@@ -7964,8 +7985,8 @@ const JOURNEY_BREAK_LOOP = {
   content_provenance: "original_marsa",
   license_status: "original",
   cautions: [
-    "لا تُستخدم هذي الرحلة بدل تقييم الوسواس القهري أو الصدمة.",
-    "عند أفكار قهرية أو صور صادمة أو خطر، وجّه المستخدم لتقييم متخصص.",
+    "هذي الرحلة ما تغني عن تقييم الوسواس القهري أو الصدمة.",
+    "لو عندك أفكار قهرية أو صور صادمة تتكرر عليك، راجع مختص. ولو حسّيت بخطر اضغط «أحتاج مساعدة عاجلة».",
   ],
   days: [
     {
@@ -8066,8 +8087,8 @@ const JOURNEY_ORGANIZE_ANXIETY = {
   content_provenance: "original_marsa",
   license_status: "original",
   cautions: [
-    "لا تقدّم الرحلة علاجاً لنوبات الهلع أو الوسواس أو اضطراب ما بعد الصدمة.",
-    "لا تطلب من المستخدم مواجهة خوف خطر أو موقف غير آمن.",
+    "هذي الرحلة مو علاج لنوبات الهلع أو الوسواس أو اضطراب ما بعد الصدمة.",
+    "ما نطلب منك تواجه خوف خطر أو موقف غير آمن.",
   ],
   days: [
     {
@@ -8168,8 +8189,8 @@ const JOURNEY_BALANCED_SLEEP = {
   content_provenance: "original_marsa",
   license_status: "original",
   cautions: [
-    "لا تنفّذ قيود نوم (sleep restriction) أو علاج CBT-I كامل بدون بروتوكول سريري.",
-    "عند انخفاض الحاجة للنوم مع طاقة مرتفعة بصورة غير معتادة أو سلوك اندفاعي، أو شخير شديد/اختناق، أو نعاس خطر، وجّه لتقييم طبي.",
+    "لا تقلّل ساعات نومك عمداً كطريقة علاج إلا بإشراف مختص.",
+    "راجع طبيب لو صرت تحتاج نوم أقل بكثير مع طاقة أو اندفاع غير معتاد، أو عندك شخير شديد أو اختناق، أو نعاس خطير وقت القيادة.",
   ],
   days: [
     {
@@ -8298,8 +8319,8 @@ const JOURNEY_INNER_CRITIC = {
   reviewer_id: null, reviewed_at: null,
   content_provenance: "original_marsa", license_status: "original",
   cautions: [
-    "لا تستخدم توكيدات إيجابية غير قابلة للتصديق.",
-    "عند عار شديد مرتبط بصدمة أو إيذاء النفس، وجّه المستخدم للدعم المناسب.",
+    "ما نطلب منك تقنع نفسك بعبارات إيجابية ما تصدّقها.",
+    "لو تحس بعار شديد مرتبط بصدمة، راجع مختص. ولو فكرت تؤذي نفسك اضغط «أحتاج مساعدة عاجلة» الآن.",
   ],
   days: [
     {
@@ -8489,7 +8510,7 @@ const JOURNEY_UNDERSTAND_EMOTIONS = {
   completion_rules: "تكتمل الرحلة بعد اليوم السابع، بغض النظر عن تخطي أي خطوة اختيارية",
   content_version: "1.0.0", clinical_review_status: "review_required", reviewer_id: null, reviewed_at: null,
   content_provenance: "original_marsa", license_status: "original",
-  cautions: ["لا تُفسَّر المشاعر بوصفها حقيقة مؤكدة يجب اتباعها، ولا خطأ يجب التخلص منه."],
+  cautions: ["مشاعرك معلومة تستاهل الانتباه: مو أمر لازم تتبعه، ولا خطأ لازم تتخلص منه."],
   days: [
     { day_number: 1, title: "وسّع مفردات المشاعر", opening: "أهلاً بأول يوم من رحلة افهم مشاعرك.", learning: "أحياناً نقول \"تعبان\" أو \"مضايق\" بس، بينما فيه كلمات أدق تصف نفس الإحساس بشكل أوضح.", reflection: { questions: ["وش الشعور اللي تحس فيه الآن؟ جرّب تدقق بالكلمة أكثر من المعتاد."], required: [true] }, practice: { type: "feelings_list", instructions: "اختر من قائمة المشاعر أقرب كلمة لإحساسك الحالي." }, daily_action: { text: "اكتب الكلمة اللي اخترتها ولماذا هي أدق من الكلمة العامة اللي كنت بتستخدمها.", editable: true, optional: false }, check_out: { type: "helpfulness" }, safety_and_referral: { silent: true, text: null } },
     { day_number: 2, title: "لاحظ إشارات الجسد", opening: "المشاعر ما تبقى بالذهن بس — لها إشارات بالجسم.", learning: "شد بالعضلات، خفقان، ثقل، أو حرارة — كلها طرق يتكلم فيها جسمك عن مشاعرك.", reflection: { questions: ["وين تحس هذا الشعور بجسدك؟"], required: [true] }, practice: { type: "internal_exercise", instructions: "امسح جسدك بهدوء من فوق لتحت ولاحظ أي إشارة." }, daily_action: { text: "اكتب الإشارة الجسدية اللي لاحظتها.", editable: true, optional: false }, check_out: { type: "helpfulness" }, safety_and_referral: { silent: true, text: null } },
@@ -8517,7 +8538,7 @@ const JOURNEY_STRONG_EMOTIONS = {
   completion_rules: "تكتمل الرحلة بعد اليوم السابع، بغض النظر عن تخطي أي خطوة اختيارية",
   content_version: "1.0.0", clinical_review_status: "review_required", reviewer_id: null, reviewed_at: null,
   content_provenance: "original_marsa", license_status: "original",
-  cautions: ["لا تستخدم هذي الرحلة كبديل لعلاج معتمد (مثل DBT).", "لا تُستخدم أثناء أزمة إيذاء النفس — مسار الأمان أولوية دايماً."],
+  cautions: ["لا تستخدم هذي الرحلة كبديل لعلاج معتمد (مثل DBT).", "لو تمر بأزمة الآن أو تفكر تؤذي نفسك، اضغط «أحتاج مساعدة عاجلة» قبل أي رحلة."],
   days: [
     { day_number: 1, title: "تعرّف إلى موجة الانفعال", opening: "أهلاً بأول يوم من رحلة التعامل مع المشاعر القوية.", learning: "الانفعالات القوية غالباً تجي كموجة: تبدأ، تصعد، توصل لذروة، وبعدين تهبط — حتى لو ما سويت شي.", reflection: { questions: ["وش آخر موقف حسّيت فيه بموجة انفعال قوي؟"], required: [true] }, practice: { type: "internal_exercise", instructions: "تذكّر آخر موجة انفعال ولاحظ كيف بدأت وتصاعدت." }, daily_action: { text: "اكتب وصف الموجة اللي تذكرتها.", editable: true, optional: false }, check_out: { type: "helpfulness" }, safety_and_referral: { silent: true, text: null } },
     { day_number: 2, title: "توقف، لاحظ، ثم اختر", opening: "بين الشعور والتصرف فيه مساحة صغيرة تقدر تستخدمها.", learning: "توقف لحظة، لاحظ وش يصير بداخلك، وبعدين اختر تصرفك — بدل رد فعل تلقائي.", reflection: { questions: [], required: [] }, practice: { type: "internal_exercise", instructions: "جرّب تمرين: توقف، لاحظ، اختر — بموقف اليوم." }, daily_action: { text: "اكتب كيف كانت التجربة (اختياري).", editable: true, optional: true }, check_out: { type: "helpfulness" }, safety_and_referral: { silent: true, text: null } },
@@ -8632,7 +8653,7 @@ const JOURNEY_GETTING_CLOSER = {
   completion_rules: "تكتمل الرحلة بعد اليوم السابع، بغض النظر عن تخطي أي خطوة اختيارية",
   content_version: "1.0.0", clinical_review_status: "review_required", reviewer_id: null, reviewed_at: null,
   content_provenance: "original_marsa", license_status: "original",
-  cautions: ["لا تنفّذ الرحلة تعرضاً علاجياً للقلق الاجتماعي.", "لا تشجّع تواصلاً مع شخص غير آمن."],
+  cautions: ["هذي الرحلة مو علاج للقلق الاجتماعي.", "تواصل مع ناس تحس معهم بالأمان فقط."],
   days: [
     { day_number: 1, title: "ارسم دائرة الأشخاص حولك", opening: "أهلاً بأول يوم من رحلة الاقتراب من الآخرين.", learning: "معرفة مين موجود بحياتك فعلاً (حتى لو التواصل قليل) نقطة بداية مفيدة.", reflection: { questions: ["مين الأشخاص الموجودين بحياتك حالياً، حتى لو التواصل قليل؟"], required: [true] }, practice: { type: "internal_exercise", instructions: "ارسم دائرة بسيطة للأشخاص حولك." }, daily_action: { text: "اكتب أسماء أو أوصاف الأشخاص اللي فكرت فيهم.", editable: true, optional: false }, check_out: { type: "helpfulness" }, safety_and_referral: { silent: true, text: null } },
     { day_number: 2, title: "حدد ما يجعل التواصل صعباً", opening: "معرفة العائق يسهّل التعامل معه.", learning: "الخوف من الرفض، قلة الوقت، أو نسيان كيف تبدأ — كلها عوائق شائعة وقابلة للتخفيف.", reflection: { questions: ["وش أكبر عائق يوقفك عن التواصل؟"], required: [true] }, practice: { type: "internal_exercise", instructions: "حدد العائق الأقرب لموقفك." }, daily_action: { text: "اكتب العائق اللي حددته.", editable: true, optional: false }, check_out: { type: "helpfulness" }, safety_and_referral: { silent: true, text: null } },
@@ -8660,7 +8681,7 @@ const JOURNEY_ADAPT_TO_CHANGE = {
   completion_rules: "تكتمل الرحلة بعد اليوم العاشر، بغض النظر عن تخطي أي خطوة اختيارية",
   content_version: "1.0.0", clinical_review_status: "review_required", reviewer_id: null, reviewed_at: null,
   content_provenance: "original_marsa", license_status: "original",
-  cautions: ["لا تحوّل الفقد أو الحزن المعقد لتمرين إيجابية قسرية.", "التكيف هنا مو نسيان ولا إنكار للتجربة."],
+  cautions: ["ما نطلب منك تكون إيجابي غصب بعد فقد أو حزن ثقيل.", "التكيف هنا مو نسيان ولا إنكار للتجربة."],
   days: [
     { day_number: 1, title: "سمِّ التغيير", opening: "أهلاً بأول يوم من رحلة التكيف مع التغيير.", learning: "كل تغيير فيه شي فقدته وشي كسبته، حتى لو التغيير كان اختياري.", reflection: { questions: ["وش فقدته بهذا التغيير؟", "وش كسبته؟"], required: [true, true] }, practice: { type: "internal_exercise", instructions: "اكتب التغيير اللي تمر فيه بوضوح." }, daily_action: { text: "اكتب الفقد والكسب.", editable: true, optional: false }, check_out: { type: "helpfulness" }, safety_and_referral: { silent: true, text: null } },
     { day_number: 2, title: "افصل ما تستطيع التأثير فيه", opening: "مو كل جزء من التغيير بيدك.", learning: "فصل الجزء اللي بيدك عن الجزء اللي مو بيدك يوفر طاقة كبيرة.", reflection: { questions: ["وش الجزء من هذا التغيير اللي تقدر تأثر فيه؟"], required: [true] }, practice: { type: "internal_exercise", instructions: "افصل بين القابل للتأثير وغير القابل." }, daily_action: { text: "اكتب الجزء اللي بيدك.", editable: true, optional: false }, check_out: { type: "helpfulness" }, safety_and_referral: { silent: true, text: null } },
@@ -8691,7 +8712,7 @@ const JOURNEY_LIVE_WHAT_MATTERS = {
   completion_rules: "تكتمل الرحلة بعد اليوم السابع، بغض النظر عن تخطي أي خطوة اختيارية",
   content_version: "1.0.0", clinical_review_status: "review_required", reviewer_id: null, reviewed_at: null,
   content_provenance: "original_marsa", license_status: "original",
-  cautions: ["لا تفرض الرحلة قيماً دينية أو اجتماعية أو فردية محددة — المستخدم يعرّف قيمه بنفسه ضمن حدود الأمان واحترام الآخرين."],
+  cautions: ["أنت اللي تحدد قيمك. الرحلة ما تفرض عليك قيم معينة."],
   days: [
     { day_number: 1, title: "الفرق بين القيمة والهدف", opening: "أهلاً بأول يوم من رحلة عِش ما يهمك.", learning: "الهدف شي تحققه وتخلص منه (زي إنهاء مشروع). القيمة اتجاه مستمر (زي الإبداع أو العائلة) ما يخلص أبداً.", reflection: { questions: [], required: [] }, practice: { type: "knowledge", instructions: "تعرّف على الفرق بين القيمة والهدف بأمثلة." }, daily_action: { text: "اكتب مثال هدف ومثال قيمة من حياتك.", editable: true, optional: false }, check_out: { type: "helpfulness" }, safety_and_referral: { silent: true, text: null } },
     { day_number: 2, title: "استكشف مجالات الحياة المهمة", opening: "القيم تظهر بمجالات مختلفة من حياتك.", learning: "العائلة، العمل، الصحة، التعلم، الروحانية — كل مجال ممكن له قيمة مختلفة تهمك.", reflection: { questions: ["أي مجالات حياة تهمك أكثر الحين؟"], required: [true] }, practice: { type: "internal_exercise", instructions: "استعرض مجالات حياتك المختلفة." }, daily_action: { text: "اكتب المجالات اللي اخترتها.", editable: true, optional: false }, check_out: { type: "helpfulness" }, safety_and_referral: { silent: true, text: null } },
@@ -8747,7 +8768,7 @@ const JOURNEY_MAINTAIN_PROGRESS = {
   completion_rules: "تكتمل الرحلة بعد اليوم الرابع عشر، بغض النظر عن تخطي أي خطوة اختيارية",
   content_version: "1.0.0", clinical_review_status: "review_required", reviewer_id: null, reviewed_at: null,
   content_provenance: "original_marsa", license_status: "original",
-  cautions: ["لا تستخدم كلمة «منع الانتكاس» بوصفها ضماناً — استخدم «المحافظة على ما نفعك والاستجابة المبكرة للتراجع»."],
+  cautions: ["الرحلة ما تضمن إنك ما تتراجع أبداً — تساعدك تنتبه للتراجع بدري وتتصرف."],
   days: [
     { day_number: 1, title: "راجع ما تغيّر وما لم يتغيّر", opening: "أهلاً بأول يوم من رحلة المحافظة على ما نفعك.", learning: "مراجعة صادقة لما تغيّر وما لم يتغيّر نقطة بداية واقعية.", reflection: { questions: ["وش تغيّر عندك؟ وش لسا زي ما هو؟"], required: [true] }, practice: { type: "review_previous", instructions: "راجع تقدمك السابق بصدق." }, daily_action: { text: "اكتب مراجعتك.", editable: true, optional: false }, check_out: { type: "helpfulness" }, safety_and_referral: { silent: true, text: null } },
     { day_number: 2, title: "حدد الأدوات الأكثر فائدة", opening: "مو كل أداة جربتها نفعت بنفس الدرجة.", learning: "معرفة الأدوات اللي نفعتك فعلاً يساعدك تركز عليها بدل تشتت الجهد.", reflection: { questions: ["أي أداة أو خطوة نفعتك أكثر بالفترة الماضية؟"], required: [true] }, practice: { type: "internal_exercise", instructions: "راجع الأدوات اللي استخدمتها وفائدتها." }, daily_action: { text: "اكتب الأدوات الأكثر فائدة.", editable: true, optional: false }, check_out: { type: "helpfulness" }, safety_and_referral: { silent: true, text: null } },
@@ -8782,7 +8803,7 @@ const JOURNEY_PREPARE_FOR_HELP = {
   completion_rules: "تكتمل الرحلة بعد اليوم الخامس، بغض النظر عن تخطي أي خطوة اختيارية",
   content_version: "1.0.0", clinical_review_status: "review_required", reviewer_id: null, reviewed_at: null,
   content_provenance: "original_marsa", license_status: "original",
-  cautions: ["سند لا يرشّح تشخيصاً للمستخدم بهذي الرحلة.", "سند لا يغيّر الأدوية ولا يناقش إيقافها.", "لا يُشارك أي نص دون معاينة وموافقة صريحة من المستخدم."],
+  cautions: ["سند ما يعطيك تشخيص.", "سند ما يغيّر أدويتك ولا يناقش إيقافها — هذا قرارك مع طبيبك.", "ما نشارك أي نص كتبته إلا بعد ما تشوفه وتوافق."],
   days: [
     { day_number: 1, title: "ما الذي يدفعك لطلب المساعدة الآن؟", opening: "أهلاً بأول يوم من رحلة الاستعداد لطلب المساعدة.", learning: "معرفة السبب اللي دفعك تفكر بمختص الآن يساعدك توضح لنفسك وللمختص بعدين.", reflection: { questions: ["وش اللي خلاك تفكر تطلب مساعدة مختص الحين؟"], required: [true] }, practice: { type: "internal_exercise", instructions: "اكتب السبب اللي دفعك للتفكير بطلب المساعدة." }, daily_action: { text: "اكتب سببك.", editable: true, optional: false }, check_out: { type: "helpfulness" }, safety_and_referral: { silent: true, text: null } },
     { day_number: 2, title: "لخص أبرز الصعوبات", opening: "تلخيص صعوباتك بصياغتك الخاصة يسهّل عليك تشاركها بوضوح.", learning: "المدة والتأثير على حياتك اليومية معلومات مهمة يحتاجها أي مختص.", reflection: { questions: ["وش أبرز الصعوبات؟ من متى؟ وكيف تأثر على حياتك اليومية؟"], required: [true] }, practice: { type: "internal_exercise", instructions: "لخّص صعوباتك بصياغتك الخاصة." }, daily_action: { text: "اكتب ملخصك.", editable: true, optional: false }, check_out: { type: "helpfulness" }, safety_and_referral: { silent: true, text: null } },
@@ -8808,7 +8829,7 @@ const JOURNEY_BENEFIT_FROM_SESSION = {
   completion_rules: "تكتمل الدورة بعد الوحدة السابعة، وتقدر تعيد الدورة كاملة قبل أو بعد أي جلسة جديدة",
   content_version: "1.0.0", clinical_review_status: "review_required", reviewer_id: null, reviewed_at: null,
   content_provenance: "original_marsa", license_status: "original",
-  cautions: ["لا تقدّم الرحلة تكليفاً بديلاً عن خطة المختص ولا تعدّلها.", "مشاركة الملخص مع المختص اختيارية بالكامل."],
+  cautions: ["خطة مختصك هي الأساس، والرحلة ما تغيّرها.", "مشاركة الملخص مع المختص اختيارية بالكامل."],
   days: [
     { day_number: 1, title: "قبل الجلسة: أهم موضوع", opening: "أهلاً بدورة استفد من جلستك النفسية. تقدر تستخدمها قبل أي جلسة جديدة.", learning: "معرفة أهم موضوع تبي تطرحه يساعدك تستفيد من وقت الجلسة بشكل أفضل.", reflection: { questions: ["وش أهم موضوع ترغب تطرحه بجلستك الجاية؟"], required: [true] }, practice: { type: "internal_exercise", instructions: "حدد أهم موضوع لجلستك القادمة." }, daily_action: { text: "اكتب موضوعك.", editable: true, optional: false }, check_out: { type: "helpfulness" }, safety_and_referral: { silent: true, text: null } },
     { day_number: 2, title: "ما التغيرات منذ الجلسة الماضية؟", opening: "تحديث المختص بالمواقف المهمة يساعده يفهم وضعك الحالي.", learning: "مواقف أو تغيرات مهمة صارت من آخر جلسة تستاهل تُذكر.", reflection: { questions: ["وش أهم تغيير أو موقف صار من آخر جلسة؟"], required: [true] }, practice: { type: "internal_exercise", instructions: "اكتب أهم تغيير أو موقف مهم." }, daily_action: { text: "اكتب ما لديك.", editable: true, optional: false }, check_out: { type: "helpfulness" }, safety_and_referral: { silent: true, text: null } },
@@ -8863,7 +8884,7 @@ const OVERLAY_WORK_PRESSURE = {
   reviewer_id: null, reviewed_at: null, content_version: "1.0.0",
   entry_questions: [{ prompt: "هل مصدر ضغطك الأساسي حالياً مرتبط بالعمل؟", options: ["نعم", "لا"] }],
   reused_units: ["organize_daily_anxiety", "solve_problem_step_by_step", "clearer_boundaries", "reactivate_your_day"],
-  cautions: ["نسخة سياقية للضغط العام بالعمل — ليست بديلاً عن دعم متخصص عند ضغط شديد ومستمر يؤثر بشكل كبير على صحتك."],
+  cautions: ["هذي الرحلة لضغط العمل العام، وما تغني عن دعم متخصص عند ضغط شديد ومستمر يؤثر بشكل كبير على صحتك."],
   days: [
     composeOverlayDay("solve_problem_step_by_step", 2, { day_number: 1, title: "خريطة ضغوط العمل وما يقع ضمن السيطرة", opening: "أهلاً بأول يوم من نسخة ضغط العمل. اليوم نحدد وش من ضغوط عملك بيدك ووش مو بيدك.", daily_action: { text: "اكتب الجزء من ضغط عملك اللي تقدر تأثر فيه.", editable: true, optional: false } }),
     composeOverlayDay("understand_your_emotions", 2, { day_number: 2, title: "أثر الضغط على جسدك وطاقتك", opening: "ضغط العمل ما يبقى بالذهن بس — له إشارات بجسمك.", daily_action: { text: "اكتب الإشارة الجسدية اللي تلاحظها وقت ضغط العمل.", editable: true, optional: false } }),
@@ -8939,7 +8960,7 @@ const OVERLAY_MARRIAGE_PREP = {
   reviewer_id: null, reviewed_at: null, content_version: "1.0.0",
   entry_questions: [{ prompt: "هل تستعد حالياً للزواج وتبي تحضّر مواضيع للحوار؟", options: ["نعم", "لا"] }],
   reused_units: ["live_what_matters", "communicate_better", "clearer_boundaries"],
-  cautions: ["هذي نسخة لتحضير مواضيع حوار مشترك، مو اختبار توافق ولا قرار زواج آلي — تحتاج مراجعة ثقافية وسريرية مستقلة قبل الاعتماد."],
+  cautions: ["هذي الرحلة تجهّز لك مواضيع للحوار، مو اختبار توافق ولا قرار زواج."],
   days: [
     composeOverlayDay("live_what_matters", 3, { day_number: 1, title: "القيم والتوقعات الشخصية", opening: "أهلاً بأول يوم من نسخة الاستعداد للزواج.", daily_action: { text: "اكتب أهم قيمتين تهمانك بهذي المرحلة.", editable: true, optional: false } }),
     composeOverlayDay("adapt_to_change", 8, { day_number: 2, title: "توقعات الحياة اليومية والأدوار", opening: "توقعاتك عن الأدوار اليومية تستاهل حوار واضح، بدون فرض نموذج واحد.", daily_action: { text: "اكتب توقعاتك عن الأدوار اليومية.", editable: true, optional: false } }),
@@ -8958,7 +8979,7 @@ const OVERLAY_PARENTING_PRESSURE = {
   reviewer_id: null, reviewed_at: null, content_version: "1.0.0",
   entry_questions: [{ prompt: "هل مصدر ضغطك الأساسي حالياً مرتبط بالوالدية؟", options: ["نعم", "لا"] }],
   reused_units: ["handling_strong_emotions", "be_kinder_to_yourself", "clearer_boundaries"],
-  cautions: ["لا تشخص هذي النسخة الطفل، ولا تقدم خطة تعديل سلوك متخصصة — دعم للوالد/الوالدة فقط."],
+  cautions: ["هذي الرحلة دعم لك أنت كوالد أو والدة. ما تشخّص طفلك ولا تعطي خطة لتعديل سلوكه."],
   days: [
     composeOverlayDay("daily_drain", 1, { day_number: 1, title: "أكثر موقف يستنزفك", opening: "أهلاً بأول يوم من نسخة ضغوط الوالدية.", daily_action: { text: "اكتب أكثر موقف والدية يستنزفك.", editable: true, optional: false } }),
     composeOverlayDay("handling_strong_emotions", 2, { day_number: 2, title: "ملاحظة الانفعال قبل الاستجابة", opening: "توقف، لاحظ، ثم اختر — قبل ما ترد على موقف مستفز مع طفلك.", daily_action: { text: "اكتب كيف تقدر تلاحظ انفعالك قبل الرد.", editable: true, optional: false } }),
@@ -9219,7 +9240,7 @@ function JourneysHubScreen({ journeys, enrollments, onOpenJourney, onOpenActive,
                   </div>
                   <p className="text-[11px] leading-5 mb-2" style={{ color: T.muted }}>{j.description}</p>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: T.surfaceAlt, color: T.muted }}>{j.duration_days} أيام</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: T.surfaceAlt, color: T.muted }}>{j.duration_days} {j.duration_days > 10 ? "يوماً" : "أيام"}</span>
                     <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: T.surfaceAlt, color: T.muted }}>{j.expected_daily_minutes} دقائق يومياً</span>
                     {j.is_context_overlay && (
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: T.surfaceAlt, color: T.primary }}>🔗 نسخة سياقية</span>
@@ -9351,7 +9372,7 @@ function JourneyOutroScreen({ journey, enrollment, onCrisis, onFinish }) {
 
       <div className="rounded-2xl p-5" style={{ background: T.surface }}>
         <h3 className="text-sm font-bold mb-3" style={{ color: T.ink }}>ملخص رحلتك</h3>
-        <p className="text-xs leading-6 mb-2" style={{ color: T.ink }}>أكملت {completedDays.length} من {journey.duration_days} أيام.</p>
+        <p className="text-xs leading-6 mb-2" style={{ color: T.ink }}>الأيام المكتملة: {completedDays.length} من {journey.duration_days}.</p>
         <p className="text-xs leading-6" style={{ color: T.muted }}>هدفك: {enrollment.personalGoal || "—"}</p>
       </div>
 
@@ -9410,7 +9431,6 @@ function JourneyOutroScreen({ journey, enrollment, onCrisis, onFinish }) {
 
 function JourneyDetailScreen({ journey, existingEnrollment, onBack, onStart, onCrisis, preflightResult, dayLocked, nextAvailableAt, onPause, onStop, onViewDaySummary, onRequirePlus }) {
   const T = useT();
-  const [reminderWanted, setReminderWanted] = useState(false);
   const [pauseConfirming, setPauseConfirming] = useState(false);
   const [stopConfirming, setStopConfirming] = useState(false);
 
@@ -9481,7 +9501,7 @@ function JourneyDetailScreen({ journey, existingEnrollment, onBack, onStart, onC
         <div className="grid grid-cols-2 gap-3 mb-3">
           <div>
             <p className="text-[10px]" style={{ color: T.muted }}>المدة</p>
-            <p className="text-sm font-bold" style={{ color: T.ink }}>{journey.duration_days} أيام</p>
+            <p className="text-sm font-bold" style={{ color: T.ink }}>{journey.duration_days} {journey.duration_days > 10 ? "يوماً" : "أيام"}</p>
           </div>
           <div>
             <p className="text-[10px]" style={{ color: T.muted }}>الوقت اليومي المتوقع</p>
@@ -9508,13 +9528,6 @@ function JourneyDetailScreen({ journey, existingEnrollment, onBack, onStart, onC
         </div>
       )}
 
-      <div className="rounded-2xl p-4 flex items-center justify-between" style={{ background: T.surface }}>
-        <span className="text-xs font-bold" style={{ color: T.ink }}>تذكير يومي بالرحلة؟</span>
-        <button onClick={() => setReminderWanted((w) => !w)} className="w-11 h-6 rounded-full relative shrink-0" style={{ background: reminderWanted ? T.primary : T.surfaceAlt }}>
-          <span className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all" style={{ right: reminderWanted ? 2 : 26 }} />
-        </button>
-      </div>
-
       {dayLocked && (
         <div className="rounded-2xl p-4 flex items-start gap-2" style={{ background: T.accentSoft }}>
           <PauseCircle size={16} color={T.primaryDark} className="mt-0.5 shrink-0" />
@@ -9538,7 +9551,7 @@ function JourneyDetailScreen({ journey, existingEnrollment, onBack, onStart, onC
         </button>
       ) : (
       <button
-        onClick={() => preflightResult.allowed && !dayLocked && onStart(reminderWanted)}
+        onClick={() => preflightResult.allowed && !dayLocked && onStart()}
         disabled={!preflightResult.allowed || dayLocked}
         className="w-full py-3 rounded-xl text-sm font-bold"
         style={{ background: preflightResult.allowed && !dayLocked ? T.accent : T.surfaceAlt, color: preflightResult.allowed && !dayLocked ? "#fff" : T.muted }}
@@ -11157,7 +11170,7 @@ export default function App() {
         // رمز مرفوض فعلاً (ملغى، أو الحساب معلّق/محذوف) — ننظّف.
         // انقطاع الشبكة أو انتهاء المهلة (20 ث) أو خطأ خادم 5xx لا يُفقده جلسته:
         // نتركها ونعيد المحاولة لاحقاً (KANAF-ORD-0002 B-04 — كان أي رد غير offline يُخرجه).
-        clearTokens();
+        clearTokens(); clearPin(); setPin(null); setLocked(false); // لا جلسة: لا شيء خلف القفل
       }
       setRestoringSession(false);
     })();
@@ -11487,7 +11500,6 @@ export default function App() {
   const CRISIS_SOURCES = ["phq9_item9", "chat_keyword", "journal_keyword", "manual_button", "screening_band"];
   const openCrisis = (source) => {
     setCrisisOpen(true);
-    setCrisisTriggerCount((c) => c + 1);
     /* ⚠️ openCrisis تُمرَّر كمعالج مباشر في أكثر من عشرة مواضع
        (`onCrisis={openCrisis}`)، فقد يصلها **حدث React** لا نص.
        تمريره كما هو كان سيحاول JSON.stringify على كائن ذي مراجع
@@ -11503,8 +11515,9 @@ export default function App() {
     try { api("/api/crisis-signal", { method: "POST", body: { source: src } }).catch(() => {}); } catch {}
   };
 
-  const [pin, setPin] = useState(null);
-  const [locked, setLocked] = useState(false);
+  // الرمز لصاحب جلسة محفوظة وحده: بلا رموز دخول لا قفل، فلا يُحجز زائر خلف رمز حسابٍ خرج.
+  const [pin, setPin] = useState(() => (loadTokens() ? readPin() : null));
+  const [locked, setLocked] = useState(() => Boolean(loadTokens() && readPin()));
   const [remindersOn, setRemindersOn] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
@@ -11532,24 +11545,11 @@ export default function App() {
     const r = await api("/api/contact", { method: "POST", body: { name, email, message } });
     if (r.ok && r.data?.ok) return { ok: true };
     if (r.offline) return { ok: false, message: "ما قدرنا نتصل بالخادم. تأكد من اتصالك وحاول مرة ثانية." };
+    if (r.data?.error === "invalid_email") return { ok: false, message: "تأكد من بريدك، نحتاجه عشان نرد عليك." };
     return { ok: false, message: "تعذّر إرسال رسالتك الآن. حاول بعد قليل أو راسلنا على البريد أدناه." };
   };
 
-  const [articles, setArticles] = useState(LIBRARY_CARDS);
   const [plans, setPlans] = useState([]);
-  const [crisisTriggerCount, setCrisisTriggerCount] = useState(0);
-  const [adminAccessLog, setAdminAccessLog] = useState([]);
-
-  const updatePlan = (planId, patch) => setPlans((ps) => ps.map((p) => (p.id === planId ? { ...p, ...patch } : p)));
-  const addArticle = (a) => setArticles((arts) => [...arts, a]);
-  const updateArticle = (idx, patch) => setArticles((arts) => arts.map((a, i) => (i === idx ? { ...a, ...patch } : a)));
-  const deleteArticle = (idx) => setArticles((arts) => arts.filter((_, i) => i !== idx));
-  const logAdminAccess = (targetUser, reason) => {
-    setAdminAccessLog((log) => [
-      { id: `log-${Date.now()}`, targetName: targetUser.name, targetEmail: targetUser.email, reason, timestamp: new Date().toLocaleString("ar-SA-u-nu-latn") },
-      ...log,
-    ]);
-  };
 
   // «أدوات تنفس» — CBT tools module state
   const [cbtSessions, setCbtSessions] = useState([]); // cbt_tool_sessions per spec section 15
@@ -12246,7 +12246,7 @@ export default function App() {
     notebookSync.current = { chains: {}, base: {}, serverId: {}, waiters: {}, deleted: {}, lastOpen: null, createJobs: {}, pendingSave: {} };
     // ملف الحساب السابق وصورته لا يرثهما حساب يدخل بعده على نفس المتصفح (B-01).
     setProfile(null); setPhotoUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return null; });
-    setLogs([]); setScreenings([]); setGratitude([]); setPin(null); setLocked(false); setActivePlan(null); setPlanHistory([]);
+    setLogs([]); setScreenings([]); setGratitude([]); setPin(null); clearPin(); setLocked(false); setActivePlan(null); setPlanHistory([]);
     setStepCompletions([]); setSupportCircle([]); setSafetyPlan(null); setSafetyPlanVersion(null); setSessionTasks([]); setSessionTopics([]); setNextSessionDate(null);
     setSubscribed(false); setSubscription(null); setInvoices([]); setAutorenew(null); setCheckout(null); setBillingState("unknown"); setNotifications([]);
     setCbtSessions([]); setCbtActiveTool(null); setCbtPendingActions([]); setWeeklyCompassFeedback([]); setCompassNotifiedPeriods([]); setCompassSeenReports({});
@@ -12256,7 +12256,7 @@ export default function App() {
     // derived from the user's own data into سند's next opening message;
     // if left set, it could surface to whoever uses this browser next.
     setCompassChatHandoff(null); setCompassArchiveOpen(false); setCompassViewingOffset(0);
-    setCbtAnalyticsEvents([]); setCrisisTriggerCount(0); setRemindersOn(false);
+    setCbtAnalyticsEvents([]); setRemindersOn(false);
     setTab("home"); setMoreScreen(null);
   };
 
@@ -12881,7 +12881,7 @@ export default function App() {
       case "breathe":
         return <BreathingScreen />;
       case "library":
-        return <LibraryScreen articles={articles} />;
+        return <LibraryScreen />;
       case "between-sessions":
         return (
           <BetweenSessionsScreen
@@ -12948,13 +12948,12 @@ export default function App() {
   return (
     <ThemeContext.Provider value={T}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
         @keyframes breathe { 0%,100%{ transform: scale(1); opacity:.25 } 50%{ transform: scale(1.25); opacity:.4 } }
         @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
       `}</style>
 
       {pin && locked ? (
-        <PinLockScreen pin={pin} onUnlock={() => setLocked(false)} onCrisisSignal={() => sendCrisisSignal("manual_button")} />
+        <PinLockScreen pin={pin} onUnlock={() => setLocked(false)} onForgot={logout} onCrisisSignal={() => sendCrisisSignal("manual_button")} />
       ) : (
         <div dir="rtl" style={{ fontFamily: FONT, background: T.bg, minHeight: "100%" }} className={`w-full md:!min-h-screen${dark ? " !min-h-screen" : ""}`}>
           <div className="max-w-md mx-auto p-4 md:max-w-3xl lg:max-w-4xl xl:max-w-5xl md:px-8 md:pt-6">
@@ -13036,7 +13035,7 @@ export default function App() {
             {catalogState === "loading" && !catalogLoaded() && (
               <div className="rounded-xl p-3 mb-4 flex items-center gap-2" style={{ background: T.surfaceAlt }}>
                 <Loader2 size={14} color={T.muted} className="animate-spin" />
-                <span className="text-[11px]" style={{ color: T.muted }}>جاري تحميل المحتوى…</span>
+                <span className="text-[11px]" style={{ color: T.muted }}>جارٍ تحميل المحتوى…</span>
               </div>
             )}
 
@@ -13244,8 +13243,11 @@ export default function App() {
               user={user}
               onUpdateUser={updateUser}
               pinEnabled={!!pin}
-              onSetPin={(p) => setPin(p)}
-              onDisablePin={() => setPin(null)}
+              onSetPin={async (p) => {
+                const rec = await savePin(p); setPin(rec);
+                addNotification(rec ? "قفل الخصوصية مفعّل" : "ما انحفظ الرمز", rec ? "بيطلبه التطبيق كل مرة تفتحه على هذا الجهاز." : "متصفحك يمنع الحفظ على الجهاز (تصفّح خاص مثلاً)، فما نقدر نفعّل القفل.", rec ? "success" : "warning");
+              }}
+              onDisablePin={() => { clearPin(); setPin(null); }}
               remindersOn={remindersOn}
               onToggleReminders={toggleReminders}
               reminderInfo={profile?.reminder}

@@ -1,4 +1,4 @@
-/* E2E — KANAF-ORD-0002 B-06: شاشة إتمام تمرين أدوات كنف تظهر فعلاً، و«اكتمل» منفصل عن «انحفظ»،
+/* E2E — KANAF-ORD-0002 B-06: شاشة إتمام تمرين أدوات تنفس تظهر فعلاً، و«اكتمل» منفصل عن «انحفظ»،
    ووقت الإتمام يأتي من الخادم بعد إعادة التحميل/الخروج والدخول (لا يختفي من البوصلة ولا «Invalid Date»).
    fixture معلن: المحتوى معتمد في القاعدة المعزولة (انظر e2e/README.md). */
 import { launch, newPage, login, API, blocked, finish } from "./lib.mjs";
@@ -12,7 +12,7 @@ const server = (page, path) => page.evaluate(async ([api, p]) => {
 const sessions = async (page) => (await server(page, "/api/me/cbt-sessions")).sessions || [];
 const openHub = async (page) => {
   await page.getByRole("button", { name: "الأدوات", exact: true }).first().click(); await page.waitForTimeout(400);
-  await page.getByRole("button", { name: /أدوات كنف/ }).first().click(); await page.waitForTimeout(600);
+  await page.getByRole("button", { name: /أدوات تنفس/ }).first().click(); await page.waitForTimeout(600);
 };
 const runCheckThought = async (page, { doubleFinish = false } = {}) => {
   await openHub(page);
@@ -46,8 +46,8 @@ try {
   ok("C4 double-click on «إنهاء» saves once (one completed row with completed_at)", s1.length === 1 && s1[0].status === "completed" && !!s1[0].completed_at, JSON.stringify(s1.map((s) => [s.status, s.completed_at])));
   await page.screenshot({ path: `${OUT}-b06-done.png` });
   await page.unroute("**/api/me/cbt-sessions");
-  await page.getByRole("button", { name: "رجوع لأدوات كنف" }).click(); await page.waitForTimeout(500);
-  ok("C5 «رجوع لأدوات كنف» returns to the hub", await page.getByRole("button", { name: /فكرة تزعجني/ }).count() >= 1);
+  await page.getByRole("button", { name: "رجوع لأدوات تنفس" }).click(); await page.waitForTimeout(500);
+  ok("C5 «رجوع لأدوات تنفس» returns to the hub", await page.getByRole("button", { name: /فكرة تزعجني/ }).count() >= 1);
 
   /* 2) فشل الشبكة: «اكتمل» يبقى، «انحفظ» لا */
   await page.route("**/api/me/cbt-sessions", (route) => (route.request().method() === "POST" ? route.abort("internetdisconnected") : route.continue()));
@@ -58,7 +58,7 @@ try {
   await page.unroute("**/api/me/cbt-sessions");
   await page.getByTestId("sync-retry").click(); await page.waitForTimeout(1500);
   ok("C7 retry from the banner saves it and the screen updates to «انحفظ»", /انحفظ في حسابك ✓/.test(await page.getByTestId("cbt-done-save").innerText()) && (await sessions(page)).length === 2);
-  await page.getByRole("button", { name: "رجوع لأدوات كنف" }).click(); await page.waitForTimeout(400);
+  await page.getByRole("button", { name: "رجوع لأدوات تنفس" }).click(); await page.waitForTimeout(400);
 
   /* 3) بعد إعادة التحميل: الوقت من الخادم */
   await page.reload(); await page.waitForTimeout(2500);
@@ -74,7 +74,7 @@ try {
   const hub2 = await page.locator("body").innerText();
   ok("H2 after logout/login the sessions are still there with dates", /تمارينك الأخيرة/.test(hub2) && !/Invalid Date/.test(hub2));
   await page.getByRole("button", { name: "مساري" }).first().click(); await page.waitForTimeout(400);
-  await page.getByRole("button", { name: /بوصلة كنف/ }).first().click(); await page.waitForTimeout(1200);
+  await page.getByRole("button", { name: /بوصلة تنفس/ }).first().click(); await page.waitForTimeout(1200);
   await page.screenshot({ path: `${OUT}-b06-compass.png` });
   await ctx.close();
 } catch (e) { ok("!! stopped: " + e.message.split("\n").slice(0, 3).join(" / "), false); }

@@ -14,7 +14,7 @@ const entries = async (page) => (await req(page, "GET", "/api/me/notebooks")).bo
 const NEED = /ما الذي أحتاجه الآن؟/;
 const openHub = async (page) => {
   await page.getByRole("button", { name: "الأدوات", exact: true }).first().click(); await page.waitForTimeout(400);
-  await page.getByRole("button", { name: /دفاتر كنف/ }).first().click(); await page.waitForTimeout(700);
+  await page.getByRole("button", { name: /دفاتر تنفس/ }).first().click(); await page.waitForTimeout(700);
 };
 const next = (page) => page.getByRole("button", { name: "التالي", exact: true });
 /* إجابة السؤال الحالي حسب نوعه (من الاستكشاف: نص، مشاعر، شدة، نص اختياري، خيار، نص، نص) */
