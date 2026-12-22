@@ -56,8 +56,8 @@ const SCREENS = ["login", "register", "home", "tools", "breathing", "sanad", "ac
 const T0 = Date.parse("2026-11-20T09:41:00+03:00");
 const USER = { id: "u1", name: "سارة", email: "sara@example.test", emailVerified: true };
 const PLANS = [
-  { plan_key: "monthly", name: "شهري", price_sar: 29, duration_days: 30, features: ["سند بلا حدود"] },
-  { plan_key: "annual", name: "سنوي", price_sar: 229, duration_days: 365, features: ["سند بلا حدود"] },
+  { plan_key: "monthly", name: "شهري", price_sar: 29, duration_days: 30, features: ["سند يومياً"] },
+  { plan_key: "annual", name: "سنوي", price_sar: 229, duration_days: 365, features: ["سند يومياً"] },
 ];
 const SUPPORT = { whatsapp: { enabled: true, url: "https://wa.me/966500000000" }, supportEmail: "support@example.test" };
 const fontCache = new Map();
