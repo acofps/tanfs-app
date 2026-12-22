@@ -12962,7 +12962,7 @@ export default function App() {
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 {["tools", "path", "account"].includes(tab) && moreScreen ? (
-                  <HeaderButton onClick={() => setMoreScreen(null)} background={T.surfaceAlt}>
+                  <HeaderButton onClick={() => setMoreScreen(null)} background={T.surfaceAlt} label="رجوع">
                     <ChevronLeft size={20} color={T.muted} />
                   </HeaderButton>
                 ) : (
