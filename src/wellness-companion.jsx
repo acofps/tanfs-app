@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useLayoutEffect, useContext, create
 import { flushSync } from "react-dom";
 import {
   MessageCircle, ClipboardList, Activity, Phone, AlertTriangle,
-  Send, Moon, BatteryMedium, Smile, ShieldAlert, ChevronLeft, Info, Loader2,
+  Send, Moon, BatteryMedium, Smile, ShieldAlert, ChevronLeft, ChevronRight, Info, Loader2,
   User, Mail, Lock, LogOut, Sparkles, Target, Eye, EyeOff,
   Wind, BookOpen, Share2, Copy, Trash2, Bell, KeyRound,
   Tag, TrendingUp, Check, X, PenLine,
@@ -2199,8 +2199,8 @@ function WeekHistoryScreen({ history, currentWeek, onBack }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <button onClick={onBack} className="p-1.5 rounded-full" style={{ background: T.surfaceAlt }}>
-          <ChevronLeft size={16} color={T.muted} />
+        <button onClick={onBack} aria-label="رجوع" className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full" style={{ background: T.surfaceAlt }}>
+          <ChevronRight size={16} color={T.muted} />
         </button>
         <h2 className="text-base font-extrabold" style={{ color: T.ink }}>سجل الأسابيع والتقدم</h2>
       </div>
@@ -2960,7 +2960,7 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
           onFocus={() => setInputFocused(true)}
           onBlur={() => setInputFocused(false)}
           placeholder="اكتب رسالتك..."
-          className="flex-1 text-sm p-3 rounded-xl outline-none"
+          className="flex-1 min-w-0 text-sm p-3 rounded-xl outline-none"
           /* 16px: أقل منها يكبّر Safari الصفحة عند التركيز فيقصّ زرّ الإرسال. */
           style={SANAD_VIEWPORT_ANCHOR ? { background: T.surfaceAlt, color: T.ink, fontSize: 16 } : { background: T.surfaceAlt, color: T.ink }}
         />
@@ -4948,7 +4948,7 @@ function SolveProblemTool({ initialDraft, onSaveDraft, onComplete, onExit, onCri
             ))}
           </div>
           <div className="flex gap-2">
-            <input value={newOption} onChange={(e) => setNewOption(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addOption()} placeholder="أضف خياراً..." className="flex-1 text-sm p-2.5 rounded-lg outline-none" style={{ background: T.surfaceAlt, color: T.ink }} />
+            <input value={newOption} onChange={(e) => setNewOption(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addOption()} placeholder="أضف خياراً..." className="flex-1 min-w-0 text-sm p-2.5 rounded-lg outline-none" style={{ background: T.surfaceAlt, color: T.ink }} />
             <button onClick={addOption} className="px-3 rounded-lg" style={{ background: T.accent, color: "#fff" }}><Plus size={15} /></button>
           </div>
         </div>
@@ -5391,7 +5391,7 @@ function BetweenSessionsScreen({ tasks, topics, nextSessionDate, onAddTask, onTo
           ))}
         </div>
         <div className="flex gap-2">
-          <input value={newTask} onChange={(e) => setNewTask(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addTask()} placeholder="أضف واجب جديد..." className="flex-1 text-xs p-2.5 rounded-lg outline-none" style={{ background: T.surfaceAlt, color: T.ink }} />
+          <input value={newTask} onChange={(e) => setNewTask(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addTask()} placeholder="أضف واجب جديد..." className="flex-1 min-w-0 text-xs p-2.5 rounded-lg outline-none" style={{ background: T.surfaceAlt, color: T.ink }} />
           <button onClick={addTask} className="px-3 rounded-lg" style={{ background: T.accent, color: "#fff" }}><Plus size={15} /></button>
         </div>
       </div>
@@ -5410,7 +5410,7 @@ function BetweenSessionsScreen({ tasks, topics, nextSessionDate, onAddTask, onTo
           ))}
         </div>
         <div className="flex gap-2">
-          <input value={newTopic} onChange={(e) => setNewTopic(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addTopic()} placeholder="أضف نقطة..." className="flex-1 text-xs p-2.5 rounded-lg outline-none" style={{ background: T.surfaceAlt, color: T.ink }} />
+          <input value={newTopic} onChange={(e) => setNewTopic(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addTopic()} placeholder="أضف نقطة..." className="flex-1 min-w-0 text-xs p-2.5 rounded-lg outline-none" style={{ background: T.surfaceAlt, color: T.ink }} />
           <button onClick={addTopic} className="px-3 rounded-lg" style={{ background: T.accent, color: "#fff" }}><Plus size={15} /></button>
         </div>
       </div>
@@ -5822,7 +5822,7 @@ function LegalScreen({ kind = "privacy", onBack }) {
     <div className="space-y-4" data-legal={kind} data-legal-state={state.phase === "ready" ? (has ? "text" : "empty") : state.phase}>
       <div className="flex items-center gap-2">
         <button onClick={onBack} aria-label="رجوع" className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full" style={{ background: T.surfaceAlt }}>
-          <ChevronLeft size={18} color={T.ink} />
+          <ChevronRight size={18} color={T.ink} />
         </button>
         <div className="min-w-0">
           <h1 className="text-base font-extrabold" style={{ color: T.ink }}>{doc.title}</h1>
@@ -5894,8 +5894,8 @@ function NotificationsScreen({ notifications, onMarkAllRead, onDelete, onClose }
       <div className="max-w-md mx-auto p-4 space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <button onClick={onClose} aria-label="إغلاق التنبيهات" className="p-1.5 rounded-full" style={{ background: T.surfaceAlt }}>
-              <ChevronLeft size={16} color={T.muted} />
+            <button onClick={onClose} aria-label="إغلاق التنبيهات" className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full" style={{ background: T.surfaceAlt }}>
+              <ChevronRight size={16} color={T.muted} />
             </button>
             <h2 className="text-base font-extrabold" style={{ color: T.ink }}>التنبيهات</h2>
           </div>
@@ -6035,8 +6035,8 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
     <div className="fixed inset-0 z-50 overflow-y-auto" style={{ background: T.bg }}>
       <div className="max-w-md mx-auto p-4 space-y-4 md:max-w-2xl md:px-8 md:pt-6">
         <div className="flex items-center gap-2">
-          <button onClick={onClose} className="p-1.5 rounded-full md:w-11 md:h-11 md:flex md:items-center md:justify-center" style={{ background: T.surfaceAlt }}>
-            <ChevronLeft size={16} color={T.muted} />
+          <button onClick={onClose} aria-label="رجوع" className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full" style={{ background: T.surfaceAlt }}>
+            <ChevronRight size={16} color={T.muted} />
           </button>
           <h2 className="text-base font-extrabold" style={{ color: T.ink }}>الملف الشخصي والإعدادات</h2>
         </div>
@@ -6359,7 +6359,7 @@ function ProfileScreen({ user, onUpdateUser, pinEnabled, onSetPin, onDisablePin,
                 placeholder="4 أرقام"
                 inputMode="numeric"
                 aria-label="رمز من 4 أرقام"
-                className="flex-1 text-sm p-2.5 rounded-lg outline-none text-center tracking-widest md:min-h-[44px]"
+                className="flex-1 min-w-0 text-sm p-2.5 rounded-lg outline-none text-center tracking-widest md:min-h-[44px]"
                 style={{ background: T.surfaceAlt, color: T.ink }}
               />
               <button
@@ -7523,8 +7523,8 @@ function CompassArchiveScreen({ reports, onSelectWeek, onBack }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <button onClick={onBack} className="p-1.5 rounded-full" style={{ background: T.surfaceAlt }}>
-          <ChevronLeft size={16} color={T.muted} />
+        <button onClick={onBack} aria-label="رجوع" className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full" style={{ background: T.surfaceAlt }}>
+          <ChevronRight size={16} color={T.muted} />
         </button>
         <h2 className="text-sm font-extrabold" style={{ color: T.ink }}>بوصلاتك السابقة</h2>
       </div>
@@ -7596,8 +7596,8 @@ function WeeklyCompassScreen({ report, onGoToTracking, onCrisis, isCurrentWeekPr
           </p>
         </div>
         {isHistorical ? (
-          <button onClick={onBackFromHistorical} className="p-1.5 rounded-full shrink-0" style={{ background: T.surfaceAlt }}>
-            <ChevronLeft size={16} color={T.muted} />
+          <button onClick={onBackFromHistorical} aria-label="رجوع" className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full" style={{ background: T.surfaceAlt }}>
+            <ChevronRight size={16} color={T.muted} />
           </button>
         ) : hasPlusAccess && onOpenArchive ? (
           <button onClick={onOpenArchive} className="text-[11px] font-bold px-2.5 py-1.5 rounded-lg shrink-0" style={{ background: T.surfaceAlt, color: T.primary }}>
@@ -9297,8 +9297,8 @@ function JourneyIntakeScreen({ journey, onCrisis, onSubmit, onCancel }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <button onClick={onCancel} className="p-1.5 rounded-full" style={{ background: T.surfaceAlt }}>
-          <ChevronLeft size={16} color={T.muted} />
+        <button onClick={onCancel} aria-label="رجوع" className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full" style={{ background: T.surfaceAlt }}>
+          <ChevronRight size={16} color={T.muted} />
         </button>
         <h2 className="text-sm font-extrabold" style={{ color: T.ink }}>قبل ما نبدأ</h2>
       </div>
@@ -9439,8 +9439,8 @@ function JourneyDetailScreen({ journey, existingEnrollment, onBack, onStart, onC
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <button onClick={onBack} className="p-1.5 rounded-full" style={{ background: T.surfaceAlt }}>
-          <ChevronLeft size={16} color={T.muted} />
+        <button onClick={onBack} aria-label="رجوع" className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full" style={{ background: T.surfaceAlt }}>
+          <ChevronRight size={16} color={T.muted} />
         </button>
         <h2 className="text-sm font-extrabold" style={{ color: T.ink }}>{journey.name}</h2>
       </div>
@@ -9609,8 +9609,8 @@ function JourneyDaySummaryScreen({ journey, enrollment, dayNumber, onBack, onCri
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <button onClick={onBack} className="p-1.5 rounded-full" style={{ background: T.surfaceAlt }}>
-          <ChevronLeft size={16} color={T.muted} />
+        <button onClick={onBack} aria-label="رجوع" className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full" style={{ background: T.surfaceAlt }}>
+          <ChevronRight size={16} color={T.muted} />
         </button>
         <h2 className="text-sm font-extrabold" style={{ color: T.ink }}>اليوم {dayNumber} — {day.title}</h2>
       </div>
@@ -10585,7 +10585,7 @@ function NotebookDynamicListField({ value, onChange }) {
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && draft.trim()) { onChange([...items, draft.trim()]); setDraft(""); } }}
           placeholder="أضف خياراً..."
-          className="flex-1 text-sm p-2.5 rounded-lg outline-none"
+          className="flex-1 min-w-0 text-sm p-2.5 rounded-lg outline-none"
           style={{ background: T.surfaceAlt, color: T.ink }}
         />
         <button onClick={() => { if (draft.trim()) { onChange([...items, draft.trim()]); setDraft(""); } }} className="px-3 rounded-lg" style={{ background: T.accent, color: "#fff" }}>
@@ -12963,7 +12963,7 @@ export default function App() {
               <div className="flex items-center gap-2">
                 {["tools", "path", "account"].includes(tab) && moreScreen ? (
                   <HeaderButton onClick={() => setMoreScreen(null)} background={T.surfaceAlt} label="رجوع">
-                    <ChevronLeft size={20} color={T.muted} />
+                    <ChevronRight size={20} color={T.muted} />
                   </HeaderButton>
                 ) : (
                   <span className="flex items-center gap-1.5">
@@ -13296,8 +13296,8 @@ export default function App() {
             <div className="fixed inset-0 z-50 overflow-y-auto" style={{ background: T.bg }}>
               <div className="max-w-md mx-auto p-4">
                 <div className="flex items-center gap-2 mb-4">
-                  <button onClick={() => setShowPaywall(false)} className="p-1.5 rounded-full" style={{ background: T.surfaceAlt }}>
-                    <ChevronLeft size={16} color={T.muted} />
+                  <button onClick={() => setShowPaywall(false)} aria-label="رجوع" className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full" style={{ background: T.surfaceAlt }}>
+                    <ChevronRight size={16} color={T.muted} />
                   </button>
                   <h2 className="text-base font-extrabold" style={{ color: T.ink }}>{STORE_MODE ? "" : subscription ? "تغيير الباقة" : "الاشتراك"}</h2>
                 </div>
