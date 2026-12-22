@@ -1387,14 +1387,16 @@ function Slider({ label, icon: Icon, value, onChange, lowLabel, highLabel }) {
         min={0}
         max={10}
         value={value}
+        aria-label={`${label}: 0 ${lowLabel}، 10 ${highLabel}`}
         onChange={(e) => onChange(Number(e.target.value))}
         className="w-full accent-current md:h-11"
         style={{ accentColor: T.primary }}
       />
       <div className="flex justify-between text-[11px] mt-1" style={{ color: T.muted }}>
-        <span>{highLabel}</span>
-        <span className="font-bold" style={{ color: T.primary }}>{value}</span>
+        {/* الصفحة من اليمين إلى اليسار: صفر المقياس يميناً و10 يساراً، فالطرف الأدنى يُكتب أولاً (KANAF-ORD-0053) */}
         <span>{lowLabel}</span>
+        <span className="font-bold" style={{ color: T.primary }}>{value}</span>
+        <span>{highLabel}</span>
       </div>
     </div>
   );
@@ -3852,11 +3854,11 @@ function CBTEndingFlow({ summaryLines, distressBefore, suggestedNextAction, onFi
 
       <div className="rounded-2xl p-5" style={{ background: T.surface }}>
         <p className="text-sm font-bold mb-2" style={{ color: T.ink }}>كيف تشعر الآن مقارنة ببداية التمرين؟ (اختياري)</p>
-        <input type="range" min={0} max={10} value={distressAfter} onChange={(e) => setDistressAfter(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
+        <input type="range" min={0} max={10} value={distressAfter} aria-label="مستوى الضيق الآن" onChange={(e) => setDistressAfter(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
         <div className="flex justify-between text-[11px] mt-1" style={{ color: T.muted }}>
-          <span>مرتفع جداً</span>
-          <span className="font-bold" style={{ color: T.primary }}>{distressAfter} — {distressLabel(distressAfter)}</span>
           <span>منخفض جداً</span>
+          <span className="font-bold" style={{ color: T.primary }}>{distressAfter} — {distressLabel(distressAfter)}</span>
+          <span>مرتفع جداً</span>
         </div>
       </div>
 
@@ -3989,7 +3991,7 @@ function FeelingsPicker({ selected, onChange }) {
                 <span className="text-xs font-bold" style={{ color: T.ink }}>{s.name}</span>
                 <span className="text-xs" style={{ color: T.primary }}>{s.intensity}/10</span>
               </div>
-              <input type="range" min={0} max={10} value={s.intensity} onChange={(e) => setIntensity(s.name, Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
+              <input type="range" min={0} max={10} value={s.intensity} aria-label={`شدة ${s.name}`} onChange={(e) => setIntensity(s.name, Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
             </div>
           ))}
         </div>
@@ -4422,7 +4424,7 @@ function CheckThoughtTool({ initialDraft, onSaveDraft, onComplete, onExit, onCri
           <p className="text-sm font-bold mb-2" style={{ color: T.ink }}>ما الشعور الناتج؟</p>
           <input value={feeling} onChange={(e) => setFeeling(e.target.value)} placeholder="مثال: قلق، حزن، غضب..." className="w-full text-sm p-3 rounded-xl outline-none mb-3" style={{ background: T.surfaceAlt, color: T.ink }} />
           <p className="text-xs mb-1" style={{ color: T.muted }}>ما شدته؟</p>
-          <input type="range" min={0} max={10} value={feelingIntensity} onChange={(e) => setFeelingIntensity(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
+          <input type="range" min={0} max={10} value={feelingIntensity} aria-label="شدة الشعور" onChange={(e) => setFeelingIntensity(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
           <div className="text-center text-xs font-bold mt-1" style={{ color: T.primary }}>{feelingIntensity}/10</div>
         </div>
       </CBTStepChrome>
@@ -4545,7 +4547,7 @@ function CheckThoughtTool({ initialDraft, onSaveDraft, onComplete, onExit, onCri
       <CBTStepChrome step={12} total={totalSteps} minutes="5" onBack={goBack} onExit={saveAndExit} canNext={true} onNext={goNext} onCrisis={onCrisis}>
         <div className="rounded-2xl p-5" style={{ background: T.surface }}>
           <p className="text-sm font-bold mb-2" style={{ color: T.ink }}>لما تقرأ الفكرة المتوازنة، قد ايش شدة الشعور الحين؟</p>
-          <input type="range" min={0} max={10} value={intensityAfter} onChange={(e) => setIntensityAfter(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
+          <input type="range" min={0} max={10} value={intensityAfter} aria-label="شدة الشعور الحين" onChange={(e) => setIntensityAfter(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
           <div className="text-center text-xs font-bold mt-1" style={{ color: T.primary }}>{intensityAfter}/10</div>
         </div>
       </CBTStepChrome>
@@ -4715,9 +4717,9 @@ function ActivateDayTool({ initialDraft, onSaveDraft, onComplete, onExit, onCris
         <div className="rounded-2xl p-5" style={{ background: T.surface }}>
           <p className="text-sm font-bold mb-3" style={{ color: T.ink }}>تسجيل سريع قبل النشاط (اختياري)</p>
           <p className="text-xs mb-1" style={{ color: T.muted }}>المزاج</p>
-          <input type="range" min={0} max={10} value={moodBefore ?? 5} onChange={(e) => setMoodBefore(Number(e.target.value))} className="w-full mb-3" style={{ accentColor: T.primary }} />
+          <input type="range" min={0} max={10} value={moodBefore ?? 5} aria-label="المزاج قبل النشاط" onChange={(e) => setMoodBefore(Number(e.target.value))} className="w-full mb-3" style={{ accentColor: T.primary }} />
           <p className="text-xs mb-1" style={{ color: T.muted }}>الطاقة</p>
-          <input type="range" min={0} max={10} value={energyBefore ?? 5} onChange={(e) => setEnergyBefore(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
+          <input type="range" min={0} max={10} value={energyBefore ?? 5} aria-label="الطاقة قبل النشاط" onChange={(e) => setEnergyBefore(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
         </div>
       </CBTStepChrome>
     );
@@ -4770,9 +4772,9 @@ function ActivateDayTool({ initialDraft, onSaveDraft, onComplete, onExit, onCris
           {review && review !== "not_started" && (
             <>
               <p className="text-xs mb-1" style={{ color: T.muted }}>المزاج بعد (اختياري)</p>
-              <input type="range" min={0} max={10} value={moodAfter ?? 5} onChange={(e) => setMoodAfter(Number(e.target.value))} className="w-full mb-3" style={{ accentColor: T.primary }} />
+              <input type="range" min={0} max={10} value={moodAfter ?? 5} aria-label="المزاج بعد النشاط" onChange={(e) => setMoodAfter(Number(e.target.value))} className="w-full mb-3" style={{ accentColor: T.primary }} />
               <p className="text-xs mb-1" style={{ color: T.muted }}>الطاقة بعد (اختياري)</p>
-              <input type="range" min={0} max={10} value={energyAfter ?? 5} onChange={(e) => setEnergyAfter(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
+              <input type="range" min={0} max={10} value={energyAfter ?? 5} aria-label="الطاقة بعد النشاط" onChange={(e) => setEnergyAfter(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
             </>
           )}
         </div>
@@ -5008,7 +5010,7 @@ function SolveProblemTool({ initialDraft, onSaveDraft, onComplete, onExit, onCri
       <CBTStepChrome step={9} total={TOTAL_STEPS} minutes="7" onBack={goBack} onExit={saveAndExit} canNext={true} onNext={goNext} onCrisis={onCrisis} nextLabel="عرض الملخص">
         <div className="rounded-2xl p-5" style={{ background: T.surface }}>
           <p className="text-sm font-bold mb-2" style={{ color: T.ink }}>قد ايش ثقتك بتنفيذها؟</p>
-          <input type="range" min={0} max={10} value={confidence} onChange={(e) => setConfidence(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
+          <input type="range" min={0} max={10} value={confidence} aria-label="ثقتك بالتنفيذ" onChange={(e) => setConfidence(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
           <div className="text-center text-xs font-bold mt-1 mb-3" style={{ color: T.primary }}>{confidence}/10</div>
           {confidence < 7 && (
             <p className="text-[11px] leading-5 mb-3" style={{ color: T.accent }}>
@@ -7504,7 +7506,7 @@ function CompassNextStepCard({ suggestion, onAddToPlan }) {
         <input value={context} onChange={(e) => setContext(e.target.value)} placeholder="الوقت أو السياق" className="text-xs p-2.5 rounded-lg outline-none" style={{ background: T.surfaceAlt, color: T.ink }} />
       </div>
       <p className="text-xs mb-1" style={{ color: T.muted }}>قد ايش ثقتك بتنفيذها؟</p>
-      <input type="range" min={0} max={10} value={confidence} onChange={(e) => setConfidence(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
+      <input type="range" min={0} max={10} value={confidence} aria-label="ثقتك بالتنفيذ" onChange={(e) => setConfidence(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
       <div className="text-center text-xs font-bold mt-1 mb-2" style={{ color: T.primary }}>{confidence}/10</div>
       {confidence < COMPASS_CONFIG.LOW_CONFIDENCE_THRESHOLD && (
         <p className="text-[11px] mb-2 leading-5" style={{ color: T.accent }}>ثقتك أقل من 7 — ممكن يفيدك تصغّر الخطوة أو تغيّر توقيتها. مو إلزامي.</p>
@@ -9311,11 +9313,11 @@ function JourneyIntakeScreen({ journey, onCrisis, onSubmit, onCancel }) {
 
       <div className="rounded-2xl p-5" style={{ background: T.surface }}>
         <p className="text-sm font-bold mb-2" style={{ color: T.ink }}>إلى أي درجة يؤثر هذا الجانب على يومك الآن؟</p>
-        <input type="range" min={0} max={10} value={functionalScore} onChange={(e) => setFunctionalScore(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
+        <input type="range" min={0} max={10} value={functionalScore} aria-label="درجة التأثير على يومك" onChange={(e) => setFunctionalScore(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
         <div className="flex justify-between text-[11px] mt-1" style={{ color: T.muted }}>
-          <span>10 = يؤثر بدرجة كبيرة جداً</span>
-          <span className="font-bold" style={{ color: T.primary }}>{functionalScore}</span>
           <span>0 = لا يؤثر</span>
+          <span className="font-bold" style={{ color: T.primary }}>{functionalScore}</span>
+          <span>10 = يؤثر بدرجة كبيرة جداً</span>
         </div>
       </div>
 
@@ -9378,11 +9380,11 @@ function JourneyOutroScreen({ journey, enrollment, onCrisis, onFinish }) {
 
       <div className="rounded-2xl p-5" style={{ background: T.surface }}>
         <p className="text-sm font-bold mb-2" style={{ color: T.ink }}>إلى أي درجة يؤثر هذا الجانب على يومك الآن؟</p>
-        <input type="range" min={0} max={10} value={functionalScore} onChange={(e) => setFunctionalScore(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
+        <input type="range" min={0} max={10} value={functionalScore} aria-label="درجة التأثير على يومك" onChange={(e) => setFunctionalScore(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
         <div className="flex justify-between text-[11px] mt-1" style={{ color: T.muted }}>
-          <span>10 = يؤثر بدرجة كبيرة جداً</span>
-          <span className="font-bold" style={{ color: T.primary }}>{functionalScore}</span>
           <span>0 = لا يؤثر</span>
+          <span className="font-bold" style={{ color: T.primary }}>{functionalScore}</span>
+          <span>10 = يؤثر بدرجة كبيرة جداً</span>
         </div>
         {enrollment.startFunctionalScore !== null && (
           <p className="text-[11px] mt-2 leading-5" style={{ color: T.muted }}>
@@ -9795,7 +9797,7 @@ function JourneyDayScreen({ journey, enrollment, dayNumber, onSaveDraft, onCompl
         </h3>
         {day.check_out.type === "self_rating" ? (
           <>
-            <input type="range" min={0} max={10} value={checkOutValue ?? 5} onChange={(e) => setCheckOutValue(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
+            <input type="range" min={0} max={10} value={checkOutValue ?? 5} aria-label="تقييمك من 0 إلى 10" onChange={(e) => setCheckOutValue(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
             <div className="text-center text-xs font-bold mt-1" style={{ color: T.primary }}>{checkOutValue ?? 5}/10</div>
           </>
         ) : (
@@ -10608,7 +10610,7 @@ function NotebookField({ question, value, onChange }) {
     const v = value ?? 5;
     return (
       <div>
-        <input type="range" min={0} max={10} value={v} onChange={(e) => onChange(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
+        <input type="range" min={0} max={10} value={v} aria-label="تقييمك من 0 إلى 10" onChange={(e) => onChange(Number(e.target.value))} className="w-full" style={{ accentColor: T.primary }} />
         <div className="text-center text-xs font-bold mt-1" style={{ color: T.primary }}>{v}/10</div>
       </div>
     );
@@ -12994,7 +12996,7 @@ export default function App() {
                     <span className="absolute top-0 left-0 w-2.5 h-2.5 rounded-full" style={{ background: T.crisis, border: `1.5px solid ${T.surfaceAlt}` }} />
                   )}
                 </HeaderButton>
-                <HeaderButton onClick={() => setDark((d) => !d)} background={T.surfaceAlt}>
+                <HeaderButton onClick={() => setDark((d) => !d)} background={T.surfaceAlt} label={dark ? "الوضع الفاتح" : "الوضع الداكن"}>
                   {dark ? <Sun size={20} color={T.muted} /> : <Moon size={20} color={T.muted} />}
                 </HeaderButton>
                 <HeaderButton
