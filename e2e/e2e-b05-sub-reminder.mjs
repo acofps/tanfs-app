@@ -26,6 +26,13 @@ try {
   await page.route("**/api/payments/subscription", (route) => (route.request().method() === "GET"
     ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(current) }) : route.continue()));
   await login(page, "user");
+  /* KANAF-ORD-0053: كان طرف 10 مكتوباً عنده «متعب جداً». المؤشر عند أعلى قيمة يجب أن يقع عند الوصف الأعلى. */
+  for (const [high, low, i] of [["مرتاح جداً", "متعب جداً", 0], ["ممتازة", "سيئة", 1], ["نشيط", "منهك", 2]]) {
+    const el = page.locator("input[type=range]").nth(i); const box = await el.boundingBox();
+    await page.mouse.click(box.x + 6, box.y + box.height / 2); const v = Number(await el.inputValue());
+    const hx = (await page.getByText(high, { exact: true }).first().boundingBox()).x, lx = (await page.getByText(low, { exact: true }).first().boundingBox()).x;
+    ok(`S${i + 1} the 10 end of the slider is labelled «${high}», the 0 end «${low}»`, v >= 9 ? hx < lx : v <= 1 && hx > lx, JSON.stringify({ v, hx, lx }));
+  }
   const caseRun = async (label, payload, expect) => {
     current = payload; await page.reload(); await page.waitForTimeout(2500);
     const n = await reminderCount(page);
