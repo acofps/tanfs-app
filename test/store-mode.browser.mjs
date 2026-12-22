@@ -185,7 +185,7 @@ async function probe(browser, mode) {
     errors.push(...s.errors); await s.ctx.close();
   }
 
-  /* S2: مستخدم مسجّل في تجربته، بلا اشتراك */
+  /* S2: مستخدم مسجّل بلا اشتراك */
   {
     const s = await newSession(browser, mode, { signedIn: true, subscriber: false, now: Date.now() }, calls);
     const p = s.page;
@@ -211,7 +211,7 @@ async function probe(browser, mode) {
     errors.push(...s.errors); await s.ctx.close();
   }
 
-  /* S3: دخول حقيقي بساعة مضبوطة (تاريخ بدء التجربة يُضبط عند الدخول وحده)، ثم تقديم الساعة */
+  /* S3: دخول حقيقي بساعة مضبوطة، ثم تقديم الساعة (كان يقيس نهاية التجربة؛ ولا تجربة منذ KANAF-ORD-0050) */
   const loggedInAt = async (days) => {
     const s = await newSession(browser, mode, { signedIn: false, subscriber: false, clock: T0, now: T0, logsEnd: T0 + days * DAY }, calls);
     const p = s.page;
@@ -233,10 +233,15 @@ async function probe(browser, mode) {
   }
   {
     const s = await loggedInAt(15); const p = s.page;
-    await tab(p, "مساري"); await shot(p, "s3-path-trial-ended");
+    /* KANAF-ORD-0050: «مساري» مفتوحة، وورقة الاشتراك تُفتح من بوابة مدفوعة: أداة «حلّها خطوة بخطوة». */
+    await tab(p, "مساري"); await shot(p, "s3-path");
+    seen.G_plan_notice = await has(p, '[data-testid="plus-notice"]');
+    await tab(p, "الأدوات"); await clickText(p, "أدوات تنفس");
+    await p.getByRole("button", { name: /عندي مشكلة|حلّها خطوة/ }).first().click(); await p.waitForTimeout(700);
+    await shot(p, "s3-paywall");
     seen.A1_plans_list = await has(p, '[data-testid="paywall-plans"]');
     seen.A1_neutral_card = await has(p, '[data-testid="store-unavailable"]');
-    seen.A3_paywall_invitation = /اشترك عشان تفتح سند/.test(screens["s3-path-trial-ended"]);
+    seen.A3_paywall_invitation = /اشترك عشان تفتح سند/.test(screens["s3-paywall"]);
     if (seen.A1_plans_list) {
       await p.getByRole("button", { name: "الاشتراك", exact: true }).click(); await p.waitForTimeout(1500);
       seen.checkout_mode = await p.locator('[data-testid="checkout-sheet"]').getAttribute("data-checkout-mode").catch(() => null);
@@ -318,7 +323,7 @@ for (const mode of MODES) {
     check("A3 دعوة الاشتراك في جدار المحتوى", v.A3_paywall_invitation);
     check("A4 شاشة تجديد الباقة للمشترك", v.A4_change_plan_button && v.A4_renew_screen);
     check("A5 شريط «شوف الباقات»", v.A5_promo);
-    check("A6 تذكير التجربة، ودعوة التجديد للمشترك", v.A6_trial_reminder && v.A6_renew_wording);
+    check("A6 لا تذكير تجربة (ORD-0050)، ودعوة التجديد للمشترك باقية", !v.A6_trial_reminder && v.A6_renew_wording);
     check("A7 رسالة سند تدعو إلى الاشتراك", v.A7_sanad_purchase);
     check("A8 زر «اشترك الآن» والسعر في الملف الشخصي", v.A8_subscribe_button && v.A8_price_shown);
     check("A9 الفواتير تُجلب وتُعرض", v.A9_invoices_section && v.A9_invoices_request);

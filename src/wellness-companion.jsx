@@ -736,17 +736,15 @@ const PLAN_SYSTEM_PROMPT = `أنت مولّد "خطط تحسين جودة حيا
    Crisis resources panel (Saudi Arabia)
 --------------------------------------------------------- */
 /* ---------------------------------------------------------
-   Subscription plans + paywall. Trial is 10 days total: the
-   weekly plan check-in lands on day 7, leaving 3 extra days to
-   see the first report before deciding to pay.
+   Subscription plans + paywall.
+   لا فترة تجريبية (قرار المالك 2026-12-22، KANAF-ORD-0050): تنفس+ لمن
+   استحقاقه قائم على الخادم وحده.
    ⚠️ تعليق قديم صار كاذباً، صُحِّح في المرحلة 6: كان مكتوباً هنا
    أن «اشترك الآن» مفتاح تجريبي ولا بوّابة دفع موصولة. والواقع منذ
    المرحلة 4 أن الدفع حقيقي عبر ميسر (مدى وبطاقات)، تُنشأ له فاتورة
    ضريبية بترميز ZATCA، ويصل عبر webhook موقَّع. تعليق يصف نظاماً
    لم يعد قائماً أسوأ من لا تعليق: من يقرأه يظن أنه يعدّل عرضاً.
 --------------------------------------------------------- */
-const TRIAL_DAYS = 14;
-
 /* ------------------------------------------------------------
    الباقات تأتي من الخادم — ولا نسخة منها في هذا الملف.
 
@@ -2266,7 +2264,7 @@ function WeekHistoryScreen({ history, currentWeek, onBack }) {
   );
 }
 
-function MyPathScreen({ onOpenCompass, onOpenJourneys, activeJourneyEnrollment, weeklyPlanProps }) {
+function MyPathScreen({ onOpenCompass, onOpenJourneys, activeJourneyEnrollment, weeklyPlanProps: { showPlusNotice, ...weeklyPlanProps } }) {
   const T = useT();
   return (
     <div className="space-y-4">
@@ -2301,13 +2299,14 @@ function MyPathScreen({ onOpenCompass, onOpenJourneys, activeJourneyEnrollment, 
 
       <div className="pt-1">
         <h3 className="text-sm font-bold mb-2" style={{ color: T.ink }}>خطتك الأسبوعية</h3>
+        {showPlusNotice && <PlusNotice text="الخطة الأسبوعية متاحة لمشتركي تنفس+." storeText="الخطة الأسبوعية غير متاحة لحسابك حالياً." onRequirePlus={weeklyPlanProps.onRequirePlus} />}
         <WeeklyPlanScreen {...weeklyPlanProps} />
       </div>
     </div>
   );
 }
 
-function WeeklyPlanScreen({ logs, screenings, activePlan, onSetActivePlan, planHistory, onArchivePlan, onGoToTracking, onGoToScreening, user, requireAuth, cbtPendingActions, onConsumeCbtActions, onCrisis }) {
+function WeeklyPlanScreen({ logs, screenings, activePlan, onSetActivePlan, planHistory, onArchivePlan, onGoToTracking, onGoToScreening, user, requireAuth, cbtPendingActions, onConsumeCbtActions, onCrisis, onRequirePlus }) {
   const T = useT();
   const weekly = computeWeeklyAverages(logs);
   const [sample, setSample] = useState(null);
@@ -2341,7 +2340,7 @@ function WeeklyPlanScreen({ logs, screenings, activePlan, onSetActivePlan, planH
     /* {crisis:true} يصل بحالة 200، فيمرّ من فوق فحص r.ok. وهذا
        بالضبط ما كان يجعله يُكتب «خطة» فارغة. يُلتقط أولاً. */
     if (r.ok && r.data && r.data.crisis) return { crisis: true };
-    if (!r.ok) throw Object.assign(new Error("plan_failed"), { offline: r.offline, status: r.status, code: r.data?.error });
+    if (!r.ok) throw Object.assign(new Error("plan_failed"), { offline: r.offline, status: r.status, code: r.data?.error, capMessage: assistantCapMessage(r.data) });
     return r.data;
   };
 
@@ -2350,6 +2349,8 @@ function WeeklyPlanScreen({ logs, screenings, activePlan, onSetActivePlan, planH
      يفعل ولا نحن نعرف ما وقع. */
   const planErrorMessage = (e) => {
     if (e?.offline) return "ما قدرنا نتصل بالخادم. تأكد من اتصالك وحاول مرة ثانية.";
+    if (e?.capMessage) return e.capMessage;
+    if (e?.status === 402) return STORE_MODE ? "الخطة الأسبوعية غير متاحة لحسابك حالياً." : "الخطة الأسبوعية متاحة لمشتركي تنفس+.";
     if (e?.status === 401) return "انتهت جلستك. سجّل دخولك من جديد ثم حاول.";
     if (e?.status === 409) return "طلبك السابق ما زال قيد التنفيذ. انتظر لحظة.";
     if (e?.status === 429) return "طلبات كثيرة الحين. جرّب بعد دقائق.";
@@ -2390,6 +2391,7 @@ function WeeklyPlanScreen({ logs, screenings, activePlan, onSetActivePlan, planH
       if (cbtPendingActions && cbtPendingActions.length) onConsumeCbtActions && onConsumeCbtActions();
     } catch (e) {
       setError(planErrorMessage(e));
+      if (e?.status === 402 && onRequirePlus) onRequirePlus();
     } finally {
       setLoading(false);
     }
@@ -2437,6 +2439,8 @@ ${result.note ? `ملاحظة المستخدم: ${result.note}` : ""}
       setCheckInResult(null);
     } catch (e) {
       setError(planErrorMessage(e));
+      // الاستحقاق انتهى قبل المتابعة: لا يبقى عالقاً على «سند يجهّز أسبوعك».
+      if (e?.status === 402) { setCheckInResult(null); if (onRequirePlus) onRequirePlus(); }
     } finally {
       setLoading(false);
     }
@@ -2779,7 +2783,27 @@ function useSanadViewportAnchor(active) {
 /* KANAF-ORD-0042 §2: نصوص زرّ البلاغ لكل حالة. «تم الإرسال» لا يظهر إلا بعد ردّ الخادم بالنجاح. */
 const FLAG_LABEL = { sending: "جارٍ إرسال ملاحظتك…", sent: "تم إرسال ملاحظتك، شكراً" };
 
-function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContext, initialAssistantMessage }) {
+/* إعلان «للمشتركين» فوق سند والخطة الأسبوعية — KANAF-ORD-0050. في وضع المتجر: نصّ محايد بلا زر ولا ذكر شراء. */
+function PlusNotice({ text, storeText, onRequirePlus }) {
+  const T = useT();
+  return (
+    <div data-testid="plus-notice" className="rounded-xl p-3 mb-3 flex items-center justify-between gap-2 shrink-0" style={{ background: T.accentSoft }}>
+      <span className="text-[11px] font-bold leading-5 md:text-xs" style={{ color: T.primaryDark }}>{STORE_MODE ? storeText : text}</span>
+      {!STORE_MODE && (
+        <button onClick={onRequirePlus} className="text-[11px] font-bold px-3 py-1.5 rounded-lg shrink-0 md:min-h-[44px]" style={{ background: T.primary, color: "#fff" }}>
+          شوف الباقات
+        </button>
+      )}
+    </div>
+  );
+}
+
+/* نصّ يكتبه الخادم للمستخدم: سقف اليوم والقاطع العام لسند والخطة — KANAF-ORD-0050 §3. */
+const ASSISTANT_CAP_CODES = ["assistant_daily_limit", "assistant_busy"];
+const assistantCapMessage = (data) =>
+  (data && ASSISTANT_CAP_CODES.includes(data.error) && typeof data.message === "string" && data.message) || null;
+
+function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContext, initialAssistantMessage, showPlusNotice, onRequirePlus }) {
   const T = useT();
   const [messages, setMessages] = useState([
     { role: "assistant", text: initialAssistantMessage || "أهلاً، أنا سند 🌿 أقدر أساعدك تفهم اللي تحس فيه أكثر وأقترح لك خطوات دعم بسيطة. وش ودك تحكي عنه اليوم؟" },
@@ -2860,6 +2884,7 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
       if (!r.ok) {
         /* رسالة لكل سبب بدل «خطأ في الاتصال» للجميع. */
         const why = r.offline ? "صار خطأ في الاتصال. تأكد من الشبكة وحاول مرة ثانية."
+          : assistantCapMessage(r.data) ? assistantCapMessage(r.data)
           : r.status === 402 ? (STORE_MODE ? "سند غير متاح لحسابك حالياً." : "سند متاح لمشتركي تنفس+. تقدر تشترك من حسابي ← الاشتراك.")
           : r.status === 429 ? "أرسلت رسائل كثيرة خلال وقت قصير. خذ نفس وارجع بعد دقائق."
           : r.status === 409 ? "لحظة، فيه رد لسا ما وصل."
@@ -2898,6 +2923,7 @@ function ChatScreen({ context, onCrisis, requireAuth, onOpenCbtTool, extraContex
         background: T.bg, padding: "max(8px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px))",
       } : { height: "70vh" }}
     >
+      {showPlusNotice && !kb && <PlusNotice text="سند متاح لمشتركي تنفس+." storeText="سند غير متاح لحسابك حالياً." onRequirePlus={onRequirePlus} />}
       <div ref={listRef} className="flex-1 overflow-y-auto space-y-1 pb-3 pr-1">
         {messages.map((m, i) => (
           <div key={i} className={`flex flex-col ${m.role === "user" ? "items-start" : "items-end"} mb-2`}>
@@ -7216,7 +7242,7 @@ function buildCompassReport({ logs, cbtSessions, activePlan, planHistory, priorR
 // computes the FULL picture (so it stays correct and testable); this
 // function only limits what's shown, per spec section 12. Never tied
 // to a hard-coded plan name — driven by the same `hasPlusAccess` flag
-// used everywhere else in the app (subscribed || unexpired trial).
+// used everywhere else in the app (server-derived `subscribed`).
 function applyCompassEntitlements(report, hasPlusAccess) {
   if (!report || report.status !== "ready" || hasPlusAccess) return report;
   const p = report.reportPayload;
@@ -9380,7 +9406,7 @@ function JourneyOutroScreen({ journey, enrollment, onCrisis, onFinish }) {
   );
 }
 
-function JourneyDetailScreen({ journey, existingEnrollment, onBack, onStart, onCrisis, preflightResult, dayLocked, nextAvailableAt, onPause, onStop, onViewDaySummary }) {
+function JourneyDetailScreen({ journey, existingEnrollment, onBack, onStart, onCrisis, preflightResult, dayLocked, nextAvailableAt, onPause, onStop, onViewDaySummary, onRequirePlus }) {
   const T = useT();
   const [reminderWanted, setReminderWanted] = useState(false);
   const [pauseConfirming, setPauseConfirming] = useState(false);
@@ -9504,6 +9530,11 @@ function JourneyDetailScreen({ journey, existingEnrollment, onBack, onStart, onC
         </div>
       )}
 
+      {!preflightResult.allowed && onRequirePlus ? (
+        <button data-testid="journey-require-plus" onClick={onRequirePlus} className="w-full py-3 rounded-xl text-sm font-bold" style={{ background: T.accent, color: "#fff" }}>
+          شوف الباقات
+        </button>
+      ) : (
       <button
         onClick={() => preflightResult.allowed && !dayLocked && onStart(reminderWanted)}
         disabled={!preflightResult.allowed || dayLocked}
@@ -9512,6 +9543,7 @@ function JourneyDetailScreen({ journey, existingEnrollment, onBack, onStart, onC
       >
         {dayLocked ? "لسا مو وقتها" : existingEnrollment ? "واصل رحلتك" : "ابدأ الرحلة"}
       </button>
+      )}
 
       {existingEnrollment && existingEnrollment.status === ENROLLMENT_STATUS.ACTIVE && onPause && (
         pauseConfirming ? (
@@ -11474,8 +11506,10 @@ export default function App() {
   const [remindersOn, setRemindersOn] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
-  const [trialStartedAt, setTrialStartedAt] = useState(null);
   const [subscribed, setSubscribed] = useState(false);
+  /* هل أجاب الخادم عن الاستحقاق لهذا الحساب؟ "unknown" | "ok" | "failed" — KANAF-ORD-0050.
+     subscribed وحدها لا تفرّق بين «ليس مشتركاً» و«لم نعرف بعد»؛ وكانت التجربة المفتوحة تخفي ذلك. */
+  const [billingState, setBillingState] = useState("unknown");
   const [subscribeBusy, setSubscribeBusy] = useState(false);
   const [subscription, setSubscription] = useState(null); // { planId, label, price, period, chargeTotal, startedAt }
   const [invoices, setInvoices] = useState([]); // { id, date, plan, amount, status }
@@ -12008,7 +12042,20 @@ export default function App() {
 
   const refreshBilling = async () => {
     if (!loadTokens()) return;
-    const s = await api("/api/payments/subscription", { auth: true });
+    const epoch = sessionEpochRef.current;
+    // نوم الخادم لا يُظهر المشترك غيرَ مشترك: إعادة صامتة كطلبي الإقلاع (KANAF-ORD-0050).
+    const s = await withFirstLoadRetry(() => api("/api/payments/subscription", { auth: true }));
+    if (epoch !== sessionEpochRef.current) return; // خرج صاحب الطلب أثناء الانتظار
+    // بعد نجاح سابق لا يُنقَض المعروف بفشل قراءة لاحقة.
+    setBillingState((prev) => (s.ok || prev === "ok" ? "ok" : "failed"));
+    /* /api/payments/* تحت حدّ الطلبات العام (60 لكل عنوان في ربع ساعة)، وعنوان شبكة الجوال يشترك فيه
+       كثيرون. فإن لم يصل الردّ يُقرأ الاستحقاق نفسه من /api/me/summary (المصدر نفسه على الخادم، والحدّ
+       فيه لكل مستخدم) — كي لا يُغلق تنفس+ في وجه من دفع. وتفاصيل الباقة تبقى معلنة ناقصة. */
+    if (!s.ok) {
+      const sum = await api("/api/me/summary", { auth: true });
+      if (epoch !== sessionEpochRef.current) return;
+      if (sum.ok && typeof sum.data.hasPlusAccess === "boolean") setSubscribed(sum.data.hasPlusAccess);
+    }
     if (s.ok) {
       const sub = s.data.subscription;
       const entitled = s.data.entitled === true;
@@ -12150,10 +12197,11 @@ export default function App() {
     screenings.length ? screenings.map((s) => `${INSTRUMENTS.find((i) => i.k === s.kind)?.t || s.kind}: ${s.total} (${s.band.label})`).join(" | ") : "لا توجد نتائج استبيانات بعد.",
   ].join("\n");
 
-  const daysUsed = trialStartedAt ? Math.floor((Date.now() - trialStartedAt) / DAY_MS) : 0;
-  const daysLeft = Math.max(0, TRIAL_DAYS - daysUsed);
-  const trialExpired = !subscribed && daysUsed >= TRIAL_DAYS;
-  const cbtHasPlusAccess = subscribed || !trialExpired;
+  /* تنفس+ = الاستحقاق المشتق من الخادم (entitled)، لا غير — KANAF-ORD-0050. */
+  const cbtHasPlusAccess = subscribed;
+  /* يُعلَن «للمشتركين» للزائر، ولمن أجاب الخادم أنه غير مستحق — لا لمشترك لم يصل ردّ استحقاقه بعد. */
+  const visibleLoadIssues = billingState === "failed" ? [...loadIssues, "حالة اشتراكك"] : loadIssues;
+  const showPlusNotice = !subscribed && (!user || billingState === "ok");
 
   /* الأيام الباقية على نهاية الاستحقاق — KANAF-ORD-0002 B-05.
      كانت: مدة الباقة − (الآن − startedAt)، و startedAt نص ISO من الخادم فالطرح NaN ولا
@@ -12169,14 +12217,8 @@ export default function App() {
     return Math.round((startOfDay(end) - startOfDay(new Date())) / DAY_MS);
   })();
 
-  // Reminders: trial ending in 2 days, subscription ending in 2 days.
-  // Fixed ids prevent the same reminder from being added more than once.
-  useEffect(() => {
-    if (user && !subscribed && trialStartedAt && daysLeft === 2 && !STORE_MODE) { // A6
-      addNotification("باقي يومين على انتهاء تجربتك المجانية", "اشترك الآن عشان تستمر بالاستفادة من سند والخطط الأسبوعية بدون انقطاع.", "warning", "trial-2days");
-    }
-  }, [daysLeft, subscribed, trialStartedAt, user]);
-
+  // Reminder: subscription ending in 2 days.
+  // A fixed id prevents the same reminder from being added more than once.
   useEffect(() => {
     if (subscription && subscriptionDaysLeft === 2) {
       // المعرّف من نهاية الفترة: تجديد أو تمديد يغيّرها فيستحق تذكيراً جديداً لاحقاً، والفترة نفسها لا تكرره
@@ -12204,7 +12246,7 @@ export default function App() {
     setProfile(null); setPhotoUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return null; });
     setLogs([]); setScreenings([]); setGratitude([]); setPin(null); setLocked(false); setActivePlan(null); setPlanHistory([]);
     setStepCompletions([]); setSupportCircle([]); setSafetyPlan(null); setSafetyPlanVersion(null); setSessionTasks([]); setSessionTopics([]); setNextSessionDate(null);
-    setSubscribed(false); setSubscription(null); setInvoices([]); setAutorenew(null); setCheckout(null); setTrialStartedAt(null); setNotifications([]);
+    setSubscribed(false); setSubscription(null); setInvoices([]); setAutorenew(null); setCheckout(null); setBillingState("unknown"); setNotifications([]);
     setCbtSessions([]); setCbtActiveTool(null); setCbtPendingActions([]); setWeeklyCompassFeedback([]); setCompassNotifiedPeriods([]); setCompassSeenReports({});
     setJourneyEnrollments([]); setJourneyView(null);
     setNotebookEntries([]); setNotebookView(null); setNotebookSpecialistExcerpts([]);
@@ -12595,6 +12637,7 @@ export default function App() {
                 : journeyEnrollments.some((e) => e.journeyKey === journey.journey_key && e.status === ENROLLMENT_STATUS.STOPPED)
                   ? { allowed: false, reasons: ["أنهيت هذه الرحلة سابقاً. البدء فيها من جديد غير متاح حالياً — تقدر تختار رحلة ثانية."] }
                   : preflightResult}
+              onRequirePlus={!enrollment && !STORE_MODE && !cbtHasPlusAccess && journeyTier(journey) === "plus" ? () => setShowPaywall(true) : undefined}
               dayLocked={dayLocked}
               nextAvailableAt={nextAvailableAt}
               onViewDaySummary={(dayNumber) => setJourneyView({ screen: "day_summary", journeyKey: journey.journey_key, dayNumber })}
@@ -13025,16 +13068,16 @@ export default function App() {
                 </div>
               </div>
             ))}
-            {user && loadIssues.length > 0 && (
+            {user && visibleLoadIssues.length > 0 && (
               <div data-testid="load-issue" role="alert" className="rounded-xl p-3 mb-3 flex items-center justify-between gap-2" style={{ background: T.surfaceAlt }}>
                 <div className="flex items-center gap-2">
                   <CloudOff size={14} color={T.muted} />
                   <span className="text-[11px] font-bold leading-5" style={{ color: T.ink }}>
-                    ما قدرنا نحمّل: {loadIssues.join("، ")}. المعروض قد يكون ناقصاً — بياناتك على الخادم ما تأثرت.
+                    ما قدرنا نحمّل: {visibleLoadIssues.join("، ")}. المعروض قد يكون ناقصاً — بياناتك على الخادم ما تأثرت.
                   </span>
                 </div>
                 <button
-                  onClick={() => setHydrateRev((n) => n + 1)}
+                  onClick={() => { setHydrateRev((n) => n + 1); if (billingState === "failed") refreshBilling(); }}
                   disabled={syncIssues.length > 0 || pendingWrites > 0}
                   title={syncIssues.length > 0 ? "احفظ المعلّق أولاً" : undefined}
                   className="text-[10px] font-bold px-2.5 py-1 rounded-lg shrink-0"
@@ -13048,9 +13091,9 @@ export default function App() {
             {/* ------------------------------------------------------
                 كان هنا شريطان كاذبان:
 
-                1. «باقي 14 أيام من فترتك التجريبية» — **دائماً**،
-                   لأن trialStartedAt يُضبط بـDate.now() عند كل
-                   تسجيل دخول فالعدّاد يصفّر ولا ينقص أبداً.
+                1. «باقي 14 أيام من فترتك التجريبية» — **دائماً**: العدّاد
+                   كان يُضبط عند كل تسجيل دخول فلا ينقص أبداً. (وحُذف
+                   العدّاد نفسه في KANAF-ORD-0050: لا فترة تجريبية.)
 
                 2. زر «🧪 اختبار الانتهاء» — أداة تطوير تُنهي الفترة
                    بضغطة، وكانت تُشحن لكل مستخدم في الإنتاج.
@@ -13115,14 +13158,14 @@ export default function App() {
             )}
             {tab === "path" && (
               moreScreen ? renderMore() : (
-                trialExpired ? (
-                  <PaywallScreen onSubscribe={handleSubscribe} plans={plans} subscription={subscription} entitled={subscribed} busy={subscribeBusy} onRetryPlans={loadPlans} />
-                ) : (
+                /* «مساري» مفتوحة للجميع: فيها البوصلة والرحلات المجانية. والمدفوع منها ببوّابته — KANAF-ORD-0050. */
+                (
                   <MyPathScreen
                     onOpenCompass={() => setMoreScreen("weekly-compass")}
                     onOpenJourneys={() => setMoreScreen("journeys")}
                     activeJourneyEnrollment={journeyEnrollments.find((e) => e.type === "primary" && ["active", "paused"].includes(e.status))}
                     weeklyPlanProps={{
+                      showPlusNotice, onRequirePlus: () => setShowPaywall(true),
                       logs, screenings, activePlan,
                       onSetActivePlan: (p) => { setActivePlan(p); addNotification("خطتك الأسبوعية جاهزة", `${weekLabel(p.week || 1)} صار متاحاً بمجالات تركيز جديدة.`, "success"); },
                       planHistory,
@@ -13141,13 +13184,16 @@ export default function App() {
             )}
             {tab === "tools" && renderMore()}
             {tab === "chat" && (
-              trialExpired ? (
-                <PaywallScreen onSubscribe={handleSubscribe} plans={plans} subscription={subscription} entitled={subscribed} busy={subscribeBusy} onRetryPlans={loadPlans} />
-              ) : (
+              /* 🔴 سند لغير المشترك يعلن أنه للمشتركين ويبقى حقل الكتابة: من يكتب كلمة خطر
+                 يصله مسار الأمان (فحص التطبيق، ثم crisisFirewall على الخادم قبل المصادقة والاشتراك).
+                 ورقة اشتراك مكان الشاشة كانت ستحجب ذلك — KANAF-ORD-0050. */
+              (
                 <ChatScreen
                   context={context}
                   onCrisis={openCrisis}
                   requireAuth={requireAuth}
+                  showPlusNotice={showPlusNotice}
+                  onRequirePlus={() => setShowPaywall(true)}
                   onOpenCbtTool={(toolId) => { logCbtEvent("cbt_sand_guidance_started", { toolType: toolId }); openCbtTool(toolId, null); }}
                   extraContext={compassChatHandoff?.extraContext}
                   initialAssistantMessage={compassChatHandoff?.openingLine}
@@ -13233,7 +13279,7 @@ export default function App() {
                 <X size={16} color={T.muted} />
               </button>
               <AuthScreen
-                onAuth={(u) => { setUser(u); setTrialStartedAt(Date.now()); setAuthOpen(false); }}
+                onAuth={(u) => { setUser(u); setAuthOpen(false); }}
               />
             </div>
           )}
