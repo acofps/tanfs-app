@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 // وضع المتجر — KANAF-ORD-0017 §5. يُحسب مرة واحدة قبل أول رسم (src/storeMode.js).
 import { STORE_MODE } from "./storeMode.js";
-import { EMBEDDED_CHECKOUT } from "./checkoutMode.js";
 
 /* Simple X (formerly Twitter) glyph — lucide has no X logo, and we avoid
    reproducing the official trademarked artwork, so this is a plain
@@ -967,7 +966,8 @@ function PaywallPlans({ onSubscribe, plans = [], subscription, entitled, busy, o
       ونصّ الموافقة الذي يُعرض هنا حرفاً قبل الضغط — وهو نفسه ما يُخزَّن موافقةً بعد الدفع.
    بعد 3-D Secure يعيد ميسر المتصفح إلى callback_url: جذر التطبيق مع ?invoice= (ويضيف ميسر id وstatus)،
    فيعيد التطبيق سؤال الاشتراك بعد ثوانٍ كما بعد الصفحة المستضافة (ORD-0033). التفعيل من الإشعار وحده.
-   ⚠️ غير مُتحقَّق على ميسر الحقيقي — خطوات التحقق في KANAF-DLV-0038.
+   KANAF-ORD-0060: يعمل متى حُفظ مفتاح ميسر العام في اللوحة. بلاه يجيب الخادم embedded_unavailable فتُفتح
+   HostedCheckoutSheet (صفحة ميسر المستضافة، بلا حفظ بطاقة ولا تجديد تلقائي).
    ============================================================ */
 const MOYASAR_PAYMENTS_URL = "https://api.moyasar.com/v1/payments";
 
@@ -1010,7 +1010,7 @@ function withQuery(url, params) {
   return u.toString();
 }
 
-function CheckoutSheet({ checkout, onClose }) {
+function CheckoutSheet({ checkout, hostedBusy, onHosted, onClose }) {
   const T = useT();
   const [name, setName] = useState("");
   const [number, setNumber] = useState("");
@@ -1090,6 +1090,12 @@ function CheckoutSheet({ checkout, onClose }) {
         <button data-testid="checkout-pay" onClick={pay} disabled={busy} className="w-full py-3 mt-3 rounded-xl text-sm font-bold disabled:opacity-60" style={{ background: T.accent, color: "#fff" }}>
           {busy ? "جارٍ الدفع…" : screen ? screen.payButton : `ادفع ${sar(amounts.dueTodaySar)}`}
         </button>
+        {/* Apple Pay يُدفع في صفحة ميسر، وهي لا تحفظ البطاقة: لا تجديد تلقائي معه، والزرّ يقول ذلك. يظهر حيث يعمل Apple Pay. */}
+        {typeof window.ApplePaySession !== "undefined" && (
+          <button data-testid="checkout-apple-pay" onClick={onHosted} disabled={busy || hostedBusy} className="w-full py-3 mt-2 rounded-xl text-sm font-bold disabled:opacity-60" style={{ background: T.surfaceAlt, color: T.ink }}>
+            {hostedBusy ? "جارٍ التحويل لصفحة الدفع…" : screen ? "الدفع بـ Apple Pay بدون تجديد تلقائي" : "الدفع بـ Apple Pay"}
+          </button>
+        )}
         <p data-testid="checkout-footnote" className="text-[10px] text-center leading-5 mt-2" style={{ color: T.muted }}>
           بيانات البطاقة تذهب مباشرة إلى بوابة ميسر، وما نحفظها عندنا. تصلك فاتورة ضريبية بعد إتمام العملية.
         </p>
@@ -1098,7 +1104,7 @@ function CheckoutSheet({ checkout, onClose }) {
   );
 }
 
-/* KANAF-ORD-0038-ب — ورقة الدفع والمفتاح مغلق (EMBEDDED_CHECKOUT = false): لا حقول بطاقة ولا ذكر للتجديد.
+/* KANAF-ORD-0038-ب — ورقة الدفع حين لا مفتاح عام على الخادم: لا حقول بطاقة ولا ذكر للتجديد.
    «تدفع اليوم» سعر الباقة نفسه الذي تُنشأ به الفاتورة على الخادم (plan.price_sar). الزرّ يشغّل مسار main
    (onGo): ينشئ الفاتورة وينقل إلى صفحة ميسر المستضافة. التذييل نصّ main للمسار المستضاف حرفاً. */
 function HostedCheckoutSheet({ checkout, busy, onGo, onClose }) {
@@ -1176,11 +1182,10 @@ function AutorenewPanel({ autorenew, subscription, busy, confirming, setConfirmi
           </button>
         </div>
       )}
-      {/* ORD-0038-ب: والمفتاح مغلق لا تُحفظ بطاقة مع أي دفعة، فوعد «يُعرض عليك مع أول دفعة بالبطاقة» كاذب — لا يُعرض. */}
-      {!autorenew.active && !autorenew.offer && (card || EMBEDDED_CHECKOUT) && (
+      {/* لا وعد غير صادق: checkoutSavesCard من الخادم — هل تحفظ الدفعة القادمة البطاقة فعلاً؟ */}
+      {!autorenew.active && !autorenew.offer && (card || autorenew.checkoutSavesCard) && (
         <p data-testid="autorenew-no-offer" className="text-[11px] mt-1.5" style={{ color: T.muted }}>
-          {/* لا وعد غير صادق: العرض وحفظ البطاقة مع الدفعة الأولى لاشتراك جديد فقط، لا مع تجديد يُدفع والاشتراك ساري. */}
-          {card ? "ما نقدر نفعّله لاشتراكك الحالي." : "يُعرض عليك مع أول دفعة بالبطاقة بعد نهاية اشتراكك الحالي."}
+          {autorenew.checkoutSavesCard ? "يتفعّل حين تجدّد اشتراكك وتدفع بالبطاقة." : "ما نقدر نفعّله لاشتراكك الحالي."}
         </p>
       )}
     </div>
@@ -12128,24 +12133,23 @@ export default function App() {
      (KANAF-ORD-0038 §1) — البطاقة تذهب من المتصفح إلى ميسر مباشرة.
      **لا يفعّل شيئاً هنا** — التفعيل يقع في الـwebhook وحده، لأن العودة
      من المتصفح ليست دليلاً على أن المال وصل.
-     ORD-0038-ب: هذا كله خلف EMBEDDED_CHECKOUT (src/checkoutMode.js). والمفتاح مغلق تُفتح ورقة بلا حقول،
-     وزرّها مسار main المستضاف (startHostedCheckout).
+     KANAF-ORD-0060: إن لم يكن الدفع بالبطاقة داخل الموقع متاحاً على الخادم تُفتح ورقة بلا حقول، وزرّها
+     مسار صفحة ميسر المستضافة (startHostedCheckout).
    */
   const handleSubscribe = async (planId) => {
     // A2: حارس أخير ولو وصلها أحد من مسار لم يُخفَ — لا فاتورة ولا انتقال إلى صفحة الدفع.
     if (STORE_MODE) return;
     if (!user) { setAuthOpen(true); return; }
-    /* KANAF-ORD-0038-ب: المفتاح مغلق — ورقة الدفع تُفتح بلا نداء للخادم، وزرّها يشغّل startHostedCheckout أدناه. */
-    if (!EMBEDDED_CHECKOUT) {
-      const plan = plans.find((p) => p.id === planId);
-      setCheckout({ mode: "hosted", planId, planLabel: plan?.label || planId, amounts: { dueTodaySar: plan ? plan.chargeTotal : 0 } });
-      return;
-    }
     setSubscribeBusy(true);
     const r = await api("/api/payments/create-invoice", { method: "POST", body: { planId, mode: "embedded" }, auth: true });
     setSubscribeBusy(false);
     if (r.ok && r.data.mode === "embedded" && r.data.payment) {
-      setCheckout({ ...r.data, planLabel: plans.find((p) => p.id === planId)?.label || planId });
+      setCheckout({ ...r.data, planId, planLabel: plans.find((p) => p.id === planId)?.label || planId });
+      return;
+    }
+    if (r.data?.error === "embedded_unavailable") {
+      const plan = plans.find((p) => p.id === planId);
+      setCheckout({ mode: "hosted", planId, planLabel: plan?.label || planId, amounts: { dueTodaySar: plan ? plan.chargeTotal : 0 } });
       return;
     }
     addNotification(
@@ -12157,7 +12161,7 @@ export default function App() {
   };
 
   /**
-     KANAF-ORD-0038-ب (المفتاح مغلق): مسار main للصفحة المستضافة كما هو — ينشئ فاتورة حقيقية على الخادم
+     صفحة ميسر المستضافة (لا مفتاح عام، أو Apple Pay) — ينشئ فاتورة حقيقية على الخادم
      ويوجّه لصفحة الدفع المستضافة لدى ميسر (Apple Pay أو بطاقة). **لا يفعّل شيئاً هنا** — التفعيل في الـwebhook وحده.
    */
   const startHostedCheckout = async (planId) => {
@@ -13291,7 +13295,7 @@ export default function App() {
           )}
           {checkout && (checkout.mode === "hosted"
             ? <HostedCheckoutSheet checkout={checkout} busy={subscribeBusy} onGo={() => startHostedCheckout(checkout.planId)} onClose={() => setCheckout(null)} />
-            : <CheckoutSheet checkout={checkout} onClose={() => setCheckout(null)} />)}
+            : <CheckoutSheet checkout={checkout} hostedBusy={subscribeBusy} onHosted={() => startHostedCheckout(checkout.planId)} onClose={() => setCheckout(null)} />)}
           {showPaywall && (
             <div className="fixed inset-0 z-50 overflow-y-auto" style={{ background: T.bg }}>
               <div className="max-w-md mx-auto p-4">
