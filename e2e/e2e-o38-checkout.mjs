@@ -64,6 +64,8 @@ try {
   const monthly = await readSheet();
   await page.screenshot({ path: `${process.argv[2]}-checkout-monthly.png`, fullPage: true });
   await page.getByRole("button", { name: "إغلاق" }).last().click(); await page.waitForTimeout(500);
+  const appleBefore = /Apple Pay/.test(monthly.sheetText);
+  await page.evaluate(() => { window.ApplePaySession = function () {}; }); // جهاز يدعم Apple Pay
   await openPlan("الباقة السنوية");
   const shown = await readSheet();
   await page.screenshot({ path: `${process.argv[2]}-checkout.png`, fullPage: true });
@@ -79,6 +81,9 @@ try {
   ok("C3 🔴 the consent paragraph is gone (owner's decision); the pay-button text and the small line under it remain",
     shown.consentBox === 0 && monthly.consentBox === 0 && !/أوافق|ثابت ما دامت/.test(shown.sheetText + monthly.sheetText)
     && shown.button === `ادفع ${shown.dueV} وفعّل التجديد التلقائي` && shown.footnote === FOOTNOTE && monthly.footnote === FOOTNOTE, JSON.stringify([shown.button, shown.footnote]));
+
+  ok("C3b Apple Pay (Moyasar's page, no saved card) shows only where the device supports it, and says it does not auto-renew",
+    !appleBefore && (await page.locator('[data-testid="checkout-apple-pay"]').innerText()) === "الدفع بـ Apple Pay بدون تجديد تلقائي");
 
   await page.getByLabel("الاسم على البطاقة").fill("SARA TEST");
   await page.getByLabel("رقم البطاقة").fill("4111 1111 1111 1111");

@@ -67,10 +67,7 @@ const PLANS = [
   { plan_key: "monthly", name: "شهري", price_sar: 29, duration_days: 30, features: ["سند يومياً"] },
   { plan_key: "annual", name: "سنوي", price_sar: 229, duration_days: 365, features: ["سند يومياً"] },
 ];
-/* KANAF-ORD-0038-ب: «بوابة الدفع» بحسب مفتاح التطبيق EMBEDDED_CHECKOUT (src/checkoutMode.js):
-   مغلق (ما يُبنى بـnpm run build) ← ورقة بلا حقول، وزرّها ينشئ الفاتورة وينتقل إلى صفحة ميسر المستضافة HOSTED_GATEWAY.
-   مفتوح (STORE_MODE_DIST = بناء e2e/vite.embedded-checkout.config.mjs) ← النموذج المضمَّن، والانتقال = POST إلى GATEWAY.
-   الخادم المُحاكى يجيب بحسب ما يرسله التطبيق: mode=embedded أو لا شيء (كالخادم الحقيقي). */
+/* «بوابة الدفع»: الخادم المُحاكى يجيب بالنموذج المضمَّن (KANAF-ORD-0060)، والانتقال = POST إلى GATEWAY. */
 const GATEWAY = "https://api.moyasar.com/v1/payments";
 const HOSTED_GATEWAY = "https://checkout.moyasar.com/invoices/inv_storemode_1";
 const HOSTED_CHECKOUT = { invoiceId: "inv-hosted-1", checkoutUrl: HOSTED_GATEWAY };

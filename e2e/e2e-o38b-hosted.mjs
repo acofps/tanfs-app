@@ -1,4 +1,4 @@
-/* E2E — KANAF-ORD-0038-ب: المفتاح مغلق (EMBEDDED_CHECKOUT = false، البناء الافتراضي = ما يُنشر) (Chromium)
+/* E2E — KANAF-ORD-0038-ب و0060: لا مفتاح عام على الخادم ← صفحة ميسر المستضافة (Chromium)
    الخادم **بلا PAYMENT_PUBLISHABLE_KEY إطلاقاً** (suites.json → serverEnv لا يذكره). ميسر وهمي داخل الخادم
    (run-local-server): /v1/invoices يعيد رابط صفحة لا تُخدم، فتحاكيها الصفحة هنا: تُرسل إشعار «مدفوع» الموقَّع
    (Apple Pay، فاتورة المزوّد في invoice_id كما في الصفحة المستضافة) ثم تعيد المتصفح إلى success_url.
@@ -26,8 +26,8 @@ try {
   const emb = await fetch(`${API}/api/payments/create-invoice`, { method: "POST", headers: auth, body: JSON.stringify({ planId: "monthly", mode: "embedded" }) });
   const embBody = await j(emb);
   M("H0_server", { autorenewAvailable: arBefore.available, embeddedRequest: { status: emb.status, body: embBody } });
-  ok("H0 the server has no publishable key: an embedded request is refused (503 payment_provider_not_configured) and leaves no invoice",
-    emb.status === 503 && embBody.error === "payment_provider_not_configured" && rows(`SELECT i.id FROM invoices i JOIN users u ON u.id = i.user_id WHERE u.email = '${seed.user.email}'`) === 0);
+  ok("H0 the server has no publishable key: an embedded request is refused (409 embedded_unavailable) and leaves no invoice",
+    emb.status === 409 && embBody.error === "embedded_unavailable" && rows(`SELECT i.id FROM invoices i JOIN users u ON u.id = i.user_id WHERE u.email = '${seed.user.email}'`) === 0);
 
   const { ctx, page } = await newPage(b);
   const ourRequests = []; // ما أرسله المتصفح إلى خادمنا
@@ -78,7 +78,8 @@ try {
   };
   M("C_sheet", shown);
   await page.screenshot({ path: `${OUT}-hosted-sheet.png`, fullPage: false });
-  ok("H1 the subscribe button opens the sheet (closed mode) without any request to our server", (await sheet.count()) === 1 && shown.mode === "hosted" && ourRequests.length === reqsBeforeSheet,
+  const sheetReqs = ourRequests.slice(reqsBeforeSheet).filter((r) => r.path === "/api/payments/create-invoice");
+  ok("H1 the subscribe button asks for the in-app form, is told it is unavailable, and opens the hosted sheet — no invoice yet", (await sheet.count()) === 1 && shown.mode === "hosted" && sheetReqs.length === 1 && createResp?.status === 409,
     JSON.stringify(ourRequests.slice(reqsBeforeSheet)));
   ok("H2 🔴 no card fields: zero inputs in the sheet, none of the four card labels on the page", shown.inputs === 0 && shown.cardLabels === 0, JSON.stringify([shown.inputs, shown.cardLabels]));
   ok("H3 🔴 «تدفع اليوم» with its amount stays; no «يتجدد بـ» line, no renewal line of any kind", shown.dueL === "تدفع اليوم" && shown.dueV === "29.00 ريال" && shown.renewsLine === 0 && shown.noAutorenewLine === 0
@@ -91,7 +92,7 @@ try {
   await page.waitForURL((u) => u.toString().includes("/__fake-checkout/"), { timeout: 10000 }).catch(() => {});
   const atMoyasar = page.url();
   await page.screenshot({ path: `${OUT}-hosted-moyasar-sim.png`, fullPage: false });
-  const createReq = ourRequests.find((r) => r.method === "POST" && r.path === "/api/payments/create-invoice");
+  const createReq = ourRequests.filter((r) => r.method === "POST" && r.path === "/api/payments/create-invoice").at(-1);
   M("C_click", { createRequestBody: createReq?.body, createResponse: createResp, navigatedTo: atMoyasar });
   ok("H5 🔴 the click creates the invoice exactly as main did: POST create-invoice {\"planId\":\"monthly\"} (no mode) → 201 with checkoutUrl",
     createReq?.body === JSON.stringify({ planId: "monthly" }) && createResp?.status === 201 && /\/__fake-checkout\/fake_inv_\d+$/.test(createResp?.body?.checkoutUrl || "") && !("payment" in (createResp?.body || {})),
