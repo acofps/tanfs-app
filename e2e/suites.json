@@ -23,6 +23,7 @@
     { "name": "e2e-o38b-hosted-autorenew", "serverEnv": { "AUTORENEW_ENABLED": "1", "INTEGRATIONS_ENC_KEY": "1111111111111111111111111111111111111111111111111111111111111111", "APP_BASE_URL": "{APP}" } },
     { "name": "e2e-o42-sanad-report" },
     { "name": "e2e-o50-plus-gate", "approveContent": true },
-    { "name": "e2e-o61-visits" }
+    { "name": "e2e-o61-visits" },
+    { "name": "e2e-o62-ad-pixels" }
   ]
 }

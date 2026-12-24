@@ -97,12 +97,13 @@ footer{flex:none; border-top:1px solid var(--line); padding:26px 16px 34px; back
   <tr><td>الإشعارات والأجهزة</td><td>تفضيلات التذكير، ورمز اشتراك جهازك في الإشعارات إن سمحت بها، وجلسات دخولك.</td></tr>
   <tr><td>بيانات تقنية</td><td>سجلّات تشغيل محدودة للأمان ومعالجة الأعطال.</td></tr>
   <tr><td>إحصاءات زيارات الموقع</td><td>القسم المفتوح، ومدة التصفح، ونوع الجهاز ونظامه، والدولة، والجهة التي وصلت منها. تُجمع برقم عشوائي يتغيّر كل يوم، بلا اسمك ولا بريدك ولا عنوان IP، ولا تُربط بحسابك، وتُحذف بعد ستة أشهر.</td></tr>
+  <tr><td>قياس الإعلانات (بموافقتك وحدها)</td><td>إن وافقت، تعلم منصات الإعلان التي نعلن فيها (Google وX وSnapchat وMeta وTikTok) أن متصفحك زار الموقع أو أنشأ حساباً أو اشترك وبكم، مع ما يصل أي موقع عادةً كنوع المتصفح وعنوان الشبكة، وتُعالج ذلك خارج المملكة. لا نرسل اسمك ولا بريدك ولا ما تكتبه ولا الأقسام التي تفتحها. وتسحب موافقتك متى شئت من أسفل صفحة سياسة الخصوصية على الموقع.</td></tr>
 </table>
 
 <h2>ما لا نجمعه</h2>
 <ul>
   <li><strong>بيانات بطاقتك البنكية لا تمرّ بخوادمنا ولا تُخزَّن لدينا إطلاقاً.</strong> الدفع يتمّ لدى بوابة «ميسر» المرخّصة، ولا يصلنا منها إلا نتيجة العملية وآخر أربعة أرقام ونوع البطاقة.</li>
-  <li>لا نبيع بياناتك، ولا نؤجّرها، ولا نستخدمها في إعلانات.</li>
+  <li>لا نبيع بياناتك، ولا نؤجّرها، ولا نستخدم ما تكتبه ولا بيانات حسابك في إعلانات.</li>
 </ul>
 
 <h2>«سند» والذكاء الاصطناعي</h2>
@@ -129,6 +130,7 @@ footer{flex:none; border-top:1px solid var(--line); padding:26px 16px 34px; back
   <tr><td>Anthropic</td><td>توليد ردود «سند» والخطة الأسبوعية</td></tr>
   <tr><td>Render</td><td>استضافة الخادم وقاعدة البيانات والموقع (في فرانكفورت، ألمانيا)</td></tr>
 </table>
+<p>وإن وافقت على قياس الإعلانات، وصل إلى منصات الإعلان ما ورد في بنده أعلاه وحده.</p>
 <p>وقد نكشف بيانات إذا ألزمنا بذلك نظامٌ أو أمر من جهة مختصة.</p>
 
 <h2>حقوقك</h2>
@@ -160,6 +162,11 @@ footer{flex:none; border-top:1px solid var(--line); padding:26px 16px 34px; back
 
 <h2>التواصل</h2>
 <p>لأي سؤال عن خصوصيتك أو لطلب يتعلق ببياناتك، راسلنا عبر «حسابي ← تواصل معنا» في التطبيق.</p></article>
+  <section id="ads" aria-labelledby="ads-h" hidden>
+    <h2 id="ads-h">موافقتك على قياس الإعلانات</h2>
+    <p id="ads-now" role="status"></p>
+    <button type="button" id="ads-btn" style="min-height:44px;padding:0 18px;border-radius:12px;border:1px solid #735890;background:#fff;color:#735890;font:inherit;font-weight:700;cursor:pointer"></button>
+  </section>
 </main>
 
 <footer>
@@ -175,6 +182,19 @@ footer{flex:none; border-top:1px solid var(--line); padding:26px 16px 34px; back
 </footer>
 
 <script src="/visit.js" data-page="privacy" defer></script>
+<script>(function () { // KANAF-ORD-0062: عرض الموافقة وسحبها أو منحها. المفتاح نفسه في src/ads.js.
+  var KEY = "tanfs-ads-consent", now = document.getElementById("ads-now"), btn = document.getElementById("ads-btn");
+  function read() { try { var v = JSON.parse(localStorage.getItem(KEY)); return !!(v && v.v === 1 && v.ok === true); } catch (e) { return false; } }
+  function show() { var ok = read(); now.textContent = ok ? "موافقتك سارية: تعلم منصات الإعلان بزيارتك وتسجيلك." : "لا موافقة سارية: لا يصل لمنصات الإعلان شيء من متصفحك."; btn.textContent = ok ? "سحب الموافقة" : "أوافق على القياس"; }
+  btn.onclick = function () {
+    var ok = !read();
+    try { localStorage.setItem(KEY, JSON.stringify({ v: 1, ok: ok, at: new Date().toISOString() })); } catch (e) {}
+    if (!ok) document.cookie.split(";").forEach(function (c) { var n = c.split("=")[0].trim(); if (/^(_fbp|_fbc|_gcl_|_scid|_sc|_ttp|_tt_|ttcsid|_twpid|_twclid|_ScCbts|_ga)/.test(n)) ["", "; domain=.tanfs.net"].forEach(function (d) { document.cookie = n + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/" + d; }); });
+    show();
+  };
+  try { if (/tanaffus-store-shell/.test(navigator.userAgent) || localStorage.getItem("tanaffus-store-shell")) return; } catch (e) {}
+  document.getElementById("ads").hidden = false; show();
+})();</script>
 <script>(function () {
   "use strict";
   var API = "https://api.tanfs.net", KEY = "privacy_text";

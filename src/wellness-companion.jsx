@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 // وضع المتجر — KANAF-ORD-0017 §5. يُحسب مرة واحدة قبل أول رسم (src/storeMode.js).
 import { STORE_MODE } from "./storeMode.js";
+import { adsConsent, saveAdsConsent, adsPlatforms, startAds, adsSignup, rememberPurchase, confirmPurchase } from "./ads.js";
 
 /* Simple X (formerly Twitter) glyph — lucide has no X logo, and we avoid
    reproducing the official trademarked artwork, so this is a plain
@@ -1130,6 +1131,22 @@ function HostedCheckoutSheet({ checkout, busy, onGo, onClose }) {
         </p>
       </div>
     </div>
+  );
+}
+
+/* KANAF-ORD-0062 — سؤال قياس الإعلانات: زرّان متساويان، ولا يحجب الصفحة ولا زر المساعدة العاجلة. */
+function AdsConsent({ platforms, onAnswer }) {
+  const T = useT();
+  return (
+    <section aria-label="قياس الإعلانات" data-testid="ads-consent" className="fixed left-3 right-3 max-w-md mx-auto rounded-2xl p-4 z-30" style={{ bottom: 84, background: T.surface, border: `1px solid ${T.primary}`, boxShadow: "0 12px 32px rgba(28,22,38,.22)" }}>
+      <p className="text-sm font-bold" style={{ color: T.ink }}>تسمح لنا بقياس إعلاناتنا؟</p>
+      <p className="text-xs leading-6 mt-1" style={{ color: T.muted }}>
+        إن وافقت، تعلم {platforms.join(" و")} أن متصفحك زار الموقع أو سجّل أو اشترك. لا نرسل اسمك ولا بريدك ولا ما تكتبه أو تفتحه هنا. <a href="/privacy.html" className="font-bold underline" style={{ color: T.primary }}>التفاصيل</a>
+      </p>
+      <div className="flex gap-2 mt-3">
+        {[[true, "أوافق"], [false, "لا أوافق"]].map(([v, l]) => <button key={l} onClick={() => onAnswer(v)} className="flex-1 py-3 rounded-xl text-sm font-bold" style={{ background: T.surfaceAlt, color: T.primary, border: `1px solid ${T.primary}` }}>{l}</button>)}
+      </div>
+    </section>
   );
 }
 
@@ -3290,6 +3307,7 @@ function AuthScreen({ onAuth }) {
     if (r.ok && r.data.accessToken) {
       saveTokens({ accessToken: r.data.accessToken, refreshToken: r.data.refreshToken });
       setAuthedUser(r.data.user || null);
+      if (!STORE_MODE) adsSignup();
       setStep("profile");
       return;
     }
@@ -12092,6 +12110,7 @@ export default function App() {
     if (ar.ok) setAutorenew(ar.data);
     const i = await api("/api/payments/invoices", { auth: true });
     if (i.ok) {
+      confirmPurchase((i.data.invoices || []).filter((x) => x.status === "paid").map((x) => x.id));
       setInvoices(
         (i.data.invoices || []).map((inv) => ({
           id: inv.id,
@@ -12144,6 +12163,7 @@ export default function App() {
     const r = await api("/api/payments/create-invoice", { method: "POST", body: { planId, mode: "embedded" }, auth: true });
     setSubscribeBusy(false);
     if (r.ok && r.data.mode === "embedded" && r.data.payment) {
+      rememberPurchase(r.data.invoiceId, Number(r.data.amounts?.dueTodaySar));
       setCheckout({ ...r.data, planId, planLabel: plans.find((p) => p.id === planId)?.label || planId });
       return;
     }
@@ -12170,6 +12190,7 @@ export default function App() {
     const r = await api("/api/payments/create-invoice", { method: "POST", body: { planId }, auth: true });
     setSubscribeBusy(false);
     if (r.ok && r.data.checkoutUrl) {
+      rememberPurchase(r.data.invoiceId, Number(plans.find((p) => p.id === planId)?.chargeTotal));
       window.location.href = r.data.checkoutUrl;
       return;
     }
@@ -12238,6 +12259,14 @@ export default function App() {
      «أحتاج مساعدة عاجلة». ولا يُرسل شيء من تطبيقَي المتجر. */
   const visitPage = authOpen ? "auth" : showPaywall || checkout ? "plans" : tab;
   useEffect(() => { if (!STORE_MODE) window.tanfsVisit?.(visitPage, API_BASE); }, [visitPage]);
+
+  /* KANAF-ORD-0062: قياس الإعلانات — يُسأل الزائر مرة، ولا شيء قبل موافقته. لا بكسل مشغَّل في اللوحة ← لا سؤال. */
+  const [adsAsk, setAdsAsk] = useState([]);
+  useEffect(() => {
+    if (STORE_MODE || adsConsent() === false) return;
+    adsPlatforms(API_BASE).then((names) => { if (names.length) adsConsent() ? startAds() : setAdsAsk(names); });
+  }, []);
+  const answerAds = (ok) => { saveAdsConsent(ok); setAdsAsk([]); if (ok) startAds(); };
 
   const tabs = [
     { id: "home", label: "اليوم", icon: Activity },
@@ -13216,6 +13245,8 @@ export default function App() {
 
             <div className="h-20" />
           </div>
+
+          {adsAsk.length > 0 && !crisisOpen && !authOpen && !showPaywall && !checkout && <AdsConsent platforms={adsAsk} onAnswer={answerAds} />}
 
           <div
             className="fixed bottom-0 left-0 right-0 max-w-md mx-auto p-2 flex gap-1 md:max-w-3xl lg:max-w-4xl xl:max-w-5xl md:px-8"
