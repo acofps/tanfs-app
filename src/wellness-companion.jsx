@@ -5458,7 +5458,7 @@ function GratitudeEntryCard({ entry, onUpdate, onUseInCheckThought }) {
   const SHARE_TARGETS = [
     { key: "whatsapp", label: "واتساب", Icon: WhatsAppLogo, onClick: () => window.open(`https://wa.me/?text=${encoded}`, "_blank", "noopener,noreferrer") },
     { key: "x", label: "X", Icon: XLogo, onClick: () => window.open(`https://x.com/intent/tweet?text=${encoded}`, "_blank", "noopener,noreferrer") },
-    { key: "facebook", label: "فيسبوك", Icon: FacebookLogo, onClick: () => window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent("https://tanfs.net")}&quote=${encoded}`, "_blank", "noopener,noreferrer") },
+    { key: "facebook", label: "فيسبوك", Icon: FacebookLogo, onClick: () => window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent("https://tanfs.net/?utm_source=facebook")}&quote=${encoded}`, "_blank", "noopener,noreferrer") },
     { key: "instagram", label: "إنستقرام", Icon: Instagram, onClick: shareInstagram },
   ];
 
@@ -12233,6 +12233,11 @@ export default function App() {
       addNotification("باقي يومين على انتهاء اشتراكك", STORE_MODE ? `باقة ${subscription.label} بتنتهي قريباً.` : `باقة ${subscription.label} بتنتهي قريباً — جدّدها عشان ما ينقطع وصولك.`, "warning", `sub-2days-${subscription.currentPeriodEnd}`);
     }
   }, [subscriptionDaysLeft, subscription]);
+
+  /* KANAF-ORD-0061: القسم المفتوح لإحصاءات الزيارات (public/visit.js) — اسم قسم عام لا شاشة بعينها، ولا شيء من لوحة
+     «أحتاج مساعدة عاجلة». ولا يُرسل شيء من تطبيقَي المتجر. */
+  const visitPage = authOpen ? "auth" : showPaywall || checkout ? "plans" : tab;
+  useEffect(() => { if (!STORE_MODE) window.tanfsVisit?.(visitPage, API_BASE); }, [visitPage]);
 
   const tabs = [
     { id: "home", label: "اليوم", icon: Activity },
